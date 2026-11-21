@@ -276,3 +276,13 @@ Proof.
     apply: (min_max_S_disj (leqnn _) (min_maxS0L H1) H3).
   by rewrite min_maxS_all H2/= all_max_max_set.
 Qed.
+
+Lemma min_max_fresh s n:
+  min_maxS s n (fresh s) = all_min n s.
+Proof.
+  case M: all_min.
+    apply/forallP => [[[x] xs]]; rewrite (forallP M [`xs])/=.
+    by apply/contraTT/xs; rewrite -leqNgt; apply: fresh_sub_notin.
+  apply/contraFF/M => {}M; apply/forallP => [[[x] xs]]/=.
+  by have /andP[] := forallP M [`xs].
+Qed.
