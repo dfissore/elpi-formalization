@@ -20,8 +20,7 @@ Definition build_progr l := {|
   rules := l;
 |}.
 
-Definition unif : Unif := mk_Unif unify matching.
-
+Notation unif := u.
 
 Definition v0 := Tm_V (IV 0).
 
@@ -388,32 +387,7 @@ Section map.
   Qed.
   
   Check matching.
-  
-  Lemma matching_Vd f (v: V) t s: v \notin vars_sigma s -> v \notin f -> 
-    v \notin (vars t) -> matching f (Tm_V v) t s = Some s.[v <- deref s t].
-  Proof.
-    move=> /[dup]; rewrite {1}inE => /norP[vd vc] vs vf vt.
-    rewrite/matching.
-    rewrite not_in_deref/=; last rewrite fdisjointX1//.
-    rewrite montanari_equation (negbTE vf).
-    rewrite ifF; last first.
-      case: eqP => //; subst.
-      move: vc vt.
-      destruct t; rewrite//=!inE; case: eqP => //=vv1.
-      case: fndP => //= v1s + _.
-        by move=> +/= H; move=> /codom_varsP[]; exists v1,v1s; rewrite -H/= inE.
-      by move=> +[?]; subst.
-    rewrite ifF; last first.
-      move: (conj vt vc) => /norP.
-      apply: contraNF.
-      by move=> /fsubsetP-/(_ _ (vars_tm_deref_sub _ _)); rewrite inE orbC.
-    rewrite montanari_equation/=/deref_sigma; do 2 f_equal.
-    apply/fmapP => k.
-    case: fndP => ks; last by rewrite not_fnd.
-    rewrite ffunE valPE/derefkv in_fnd not_in_deref//= fsetU0 fdisjoint1X.
-    by apply/contra/vc => H; apply/codom_varsP; eexists _,ks.
-  Qed.
-  
+    
   Ltac simpl_idempotent_set:=
     rewrite !idempotent_set !inE !remf1_set empty_rem/=;
     repeat rewrite codom_vars_set ?remf1_set empty_rem/=;
@@ -440,7 +414,7 @@ Section map.
         rewrite eqxx [lang.matching _]/= matching_Vd//?vars_sigma0//.
         rewrite [omap _ _]/=; cbn match.
         rewrite eqxx.
-        set W := matching _ _ _ _.
+        set W := matching _ _ _ _ _.
         have : W = None.
           by rewrite/W/matching/= montanari_equation.
         move=> ->{W}; rewrite [omap _ _]/=.

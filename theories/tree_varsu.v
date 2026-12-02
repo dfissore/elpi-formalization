@@ -111,27 +111,29 @@ Lemma disjoint_L_comm s x y xs:
   disjoint_L s ((x,y)::xs) = disjoint_L s ((y,x)::xs).
 Proof. by rewrite !disjoint_L_cons/=; do 2 case: fdisjointP. Qed.
 
-Lemma montanari_limits s s' froz l: idempotent s -> disjoint_L s l ->
-  montanari s froz l = Some s' ->
+Lemma montanari_limits pf s s' froz l: idempotent s -> disjoint_L s l ->
+  montanari pf froz s l = Some s' ->
   vars_sigma s' = vars_sigma s `|` varsL_eq l.
 Proof.
   rewrite/varsL_eq.
-  move: s'; montanari_ind s froz l => //=s' I.
+  move: s'; montanari_ind pf froz s l => //=s' I.
   - by move=> _ [<-]; rewrite fsetU0.
   - by rewrite disjoint_L_cons => /and3P[_ _] D; move=> /IH->//; rewrite vars_disjxx fset0U.
-  - by rewrite disjoint_L_app => H{}/IH->; rewrite//EQ/= !fsetUA.
+  - by rewrite disjoint_L_app => H{}/IH->; rewrite// (negbTE Hneq)/= !fsetUA.
   - rewrite disjoint_L_cons/= !fdisjointX1 => /and3P[vs vs'] DL.
     move=> {}/IH->; last first.
       by apply: disjoint_deref_sigma_deref_list; rewrite//= (in_fset1,fdisjointX1)// eq_sym.
       by apply: idempotent_deref_sigma; rewrite//(in_fset1,fdisjointX1)// eq_sym.
-    rewrite eqV (negbTE EQ) !fsetUA vars_sigma_deref_sigma// (fsetUC _ (vars_sigma _)) -fsetUA.
+    rewrite eqV (negbTE Hneq) !fsetUA vars_sigma_deref_sigma// (fsetUC _ (vars_sigma _)) -fsetUA.
     by rewrite varsU_deref_list_eq (fsetUC [fset v']) -3!fsetUA.
   - rewrite disjoint_L_cons/= fdisjointX1 => /and3P[vs st dl].
     move=> {}/IH->; last first.
       by apply: disjoint_deref_sigma_deref_list; rewrite//= in_fset1 eq_sym.
       by apply: idempotent_deref_sigma; rewrite//in_fset1 eq_sym.
-    rewrite EQ !fsetUA //vars_sigma_deref_sigma// (fsetUC _ (vars_sigma _)) -fsetUA.
-    by rewrite varsU_deref_list_eq -3!fsetUA//.
+    rewrite ifF.
+      rewrite !fsetUA //vars_sigma_deref_sigma// (fsetUC _ (vars_sigma _)) -fsetUA.
+      by rewrite varsU_deref_list_eq -3!fsetUA//.
+    by case: eqP => //?; subst; rewrite //in_fset1 eqxx in Hocc.
   - by rewrite disjoint_L_comm; move=> H {}/IH->; rewrite //vars_disjC.
 Qed.
 

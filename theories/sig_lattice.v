@@ -333,6 +333,14 @@ Proof.
   - case: A => /=[[|[]]|[]s1 s2]//; case: B => /=[[|[]]|[]s3 s4]//=; rewrite ?strong2//?weak2; f_equal; auto.
 Qed.
 
+Lemma min_weak2 {A B}: weak (min (weak A) (weak B)) = (min (weak A) (weak B))
+with max_strong2 {A B}: strong (max (strong A) (strong B)) = (max (strong A) (strong B)).
+Proof.
+  all: rewrite/min/max in min_weak2 max_strong2 *.
+  - case: A => /=[[|[]]|[]s1 s2]//; case: B => /=[[|[]]|[]s3 s4]//=; rewrite ?weak2//?strong2//; f_equal; auto.
+  - case: A => /=[[|[]]|[]s1 s2]//; case: B => /=[[|[]]|[]s3 s4]//=; rewrite ?strong2//?weak2; f_equal; auto.
+Qed.
+
 Global Hint Resolve incl_refl : core.
 Global Hint Resolve minD_refl : core.
 

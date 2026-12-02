@@ -1,9 +1,10 @@
 From det Require Import prelude.
 From mathcomp Require Import all_ssreflect.
 From det Require Import lang mut_excl check_fo tree tree_prop min_max_disj.
+From det Require Import unif.
 
 (*SNIP: check_program *)
-Definition check_program pr := mut_excl u pr && check_rules pr.
+Definition check_program pr := mut_excl pr && check_rules pr.
 (*ENDSNIP: check_program *)
 
 Lemma det_check_big_or pr c fv fv' r0 rs s1:

@@ -98,6 +98,14 @@ Definition neqn (l:seqT) := size l.
 
 Definition measure l := (nvar l, nlhs l, neqn l).
 
+Lemma nvar_cons x y xs: nvar ((x,y) :: xs) = #|` vars x `|` vars y `|` varsL xs |.
+Proof. by []. Qed.
+
+Lemma measure_cons x y xs:
+  measure ((x,y)::xs) =
+    (#|` vars x `|` vars y `|` varsL xs|, (app_nb x + nlhs xs)%N, (neqn xs).+1).
+Proof. by []. Qed.
+
 Definition derefkv k v (tm:Tm) := deref [fmap].[k<-v] tm.
 
 Lemma derefkv_in v t k:
@@ -161,34 +169,6 @@ Definition lex_seqT (t1 t2: seqT) := lex_prod1 (measure t1) (measure t2).
 Lemma wf_lex_seqT : well_founded lex_seqT.
 Proof. apply/wf_inverse_image/wf_lex_prod1. Qed.
 
-Lemma b1 t1 t2 tl:
-  (t1 == t2) = true -> lex_seqT tl ((t1, t2) :: tl).
-Proof.
-  move=> /eqP?; subst.
-  rewrite/lex_seqT.
-  rewrite/measure/=.
-  case: (boolP (nvar tl == nvar ((t2, t2) :: tl))) => [/eqP->| H].
-    case: (boolP (nlhs tl == nlhs ((t2, t2) :: tl))) => [/eqP->| H].
-      by constructor 2; auto => //=.
-    constructor 1 => /=; constructor 2 => /=.
-    move: H; rewrite /nlhs/=; lia.
-  (do 2 constructor 1) => /=.
-  move: H; set X:= nvar _; set Y:= nvar _.
-  have:= nvar_sub (t2,t2) tl; rewrite/Y/X.
-  move=> A B.
-  apply/leP; move: A B.
-  by rewrite leq_eqVlt; case: eqP.
-Qed.
-
-Lemma b2 tl p' v: lex_seqT ((Tm_V v, Tm_P p') :: tl) ((Tm_P p', Tm_V v) :: tl).
-Proof. rewrite/lex_seqT/measure/=nvar_comm; by constructor 1; constructor 2 => //=. Qed.
-
-(* Lemma b3 v d tl: lex_seqT ((Tm_V v, Tm_D d) :: tl) ((Tm_D d, Tm_V v) :: tl).
-Proof. rewrite/lex_seqT/measure/=nvar_comm; by constructor 1; constructor 2 => //=. Qed. *)
-
-Lemma nvar_cons x xs: nvar (x :: xs) = #|` map_prod1 fsetU vars_tm x `|` varsL xs |.
-Proof. by []. Qed.
-
 Lemma nvar_derefkv' v t tl:
   nvar [seq map_prod (derefkv v t) i | i <- tl] <=
     #|` (vars_tm t `|` varsL tl) `\` if v \in vars_tm t then fset0 else [fset v] |.
@@ -204,115 +184,198 @@ Proof.
   by move=> /orP[]/derefkv_in_/orP[]->//; rewrite !orbT.
 Qed.
 
-Lemma b4 v t2 tl:
-  (v \in vars t2) = false ->
-  lex_seqT [seq map_prod (derefkv v t2) i | i <- tl]
-  ((Tm_V v, t2) :: tl).
-Proof.
-  rewrite/lex_seqT/measure/=.
-  do 2 constructor 1 => /=.
-  rewrite nvar_cons /map_prod1/=.
-  apply/leP/leq_ltn_trans.
-    apply/nvar_derefkv'.
-  rewrite H (cardfsD1 v (v|` _ `|` _)) !inE eqxx add1n.
-  by rewrite !fsetDUl fsetDv fset0U.
-Qed.
-
-Lemma b4' v t2 tl:
-  (v \in vars t2) = false ->
-  lex_seqT [seq map_prod (derefkv v t2) i | i <- tl]
-  ((t2, Tm_V v) :: tl).
-Proof.
-  rewrite/lex_seqT/measure/=.
-  do 2 constructor 1 => /=.
-  rewrite nvar_cons /map_prod1/=.
-  apply/leP/leq_ltn_trans.
-    apply/nvar_derefkv'.
-  rewrite H (cardfsD1 v (_ `|` [fset v] `|` _)) !inE eqxx orbT add1n.
-  by rewrite !fsetDUl fsetDv fsetU0.
-Qed.
-
-Lemma b5 f1 f2 v tl: lex_seqT ((Tm_V v, Tm_App f1 f2) :: tl)
-  ((Tm_App f1 f2, Tm_V v) :: tl).
-Proof.
-  rewrite/lex_seqT/measure/=nvar_comm.
-  constructor 1; constructor 2 => /=.
-  rewrite/nlhs/=; lia.
-Qed.
-
-Lemma b6 f1 a1 f2 a2 tl:
-  lex_seqT [:: (f1, f2), (a1, a2) & tl]
-  ((Tm_App f1 a1, Tm_App f2 a2) :: tl).
-Proof.
-  rewrite/lex_seqT/measure/=.
-  constructor 1; rewrite nvar_app.
-  constructor 2; rewrite/=.
-  rewrite /nlhs/= !addnA//.
-Qed.
-
 Lemma measure_commV v1 v2 m:
   measure ((Tm_V v1, Tm_V v2) :: m) = measure ((Tm_V v2, Tm_V v1) :: m).
 Proof. by rewrite/measure nvar_comm/=. Qed.
 
-Opaque measure.
+Definition flex_head T := if get_tm_hd T is inr _ then true else false.
 
-Function montanari s (frozen : fvS) (l: seqT) {wf lex_seqT l} : option Sigma :=
+Function montanari pf (frozen : fvS) s (l: seqT) {wf lex_seqT l} : option Sigma :=
   match l with
   | [::] => Some s
   | (t1, t2) :: tl => 
-    if t1 == t2 then montanari s frozen tl
+    if t1 == t2 then montanari pf frozen s tl
     else
       match t1, t2 with
-      | Tm_App f1 a1, Tm_App f2 a2 => montanari s frozen ((f1, f2) :: (a1, a2) :: tl)
+      | Tm_App f1 a1, Tm_App f2 a2 => 
+        if pf && (flex_head f1 || flex_head f2) then None
+        else montanari pf frozen s ((f1, f2) :: (a1, a2) :: tl)
       | Tm_V v, _ =>
         if (v \in vars_tm t2)  then None
         else if v \in frozen then 
           match t2 with
           | Tm_V v => 
             if v \in frozen then None
-            else montanari (deref_sigma v t1 s) frozen (deref_list v t1 tl)
+            else montanari pf frozen (deref_sigma v t1 s) (deref_list v t1 tl)
           | _ => None
           end
-        else montanari (deref_sigma v t2 s) frozen (deref_list v t2 tl)
-      | _, Tm_V v => montanari s frozen ((t2, t1) :: tl)
+        else montanari pf frozen (deref_sigma v t2 s) (deref_list v t2 tl)
+      | _, Tm_V v => montanari pf frozen s ((t2, t1) :: tl)
       | _, _ => None
       end
   end.
 Proof.
-  - move=> s b l p tl t1 t2 ??; subst; apply: b1.
-  - move=> s m l p tl t1 t2 p' ? v ??? /eqP// _; subst; apply/b2.
-  - move=> s f l p tl _ _ v _ vf v' _ _ _ _ H _; apply/b4'.
-    by move: H; rewrite !inE eq_sym.
-  - move=> s f l p t t1 t2 v ???? + _; subst; apply/b4.
-  - move=> s m l p tl t1 t2 f1 f2 ? v ??? /eqP H; subst; apply/b5.
-  - move=> s _ l p tl t1 t2 f1 a1 ? f2 a2 ??? /eqP H; subst; apply/b6.
+  - move=> _ _ _ _ _ tl t1 t2 _ _ /eqP ->.
+    rewrite/lex_seqT measure_cons/= fsetUid.
+    case: (boolP (#|` vars t2 `|` varsL tl| == #|` varsL tl|)) => [/eqP->| H].
+      case: (boolP ((app_nb t2 + nlhs tl)%N == nlhs tl)) => [/eqP->| H].
+        by constructor 2; auto => //=.
+      constructor 1 => /=; constructor 2.
+      by move: H; rewrite /nlhs/=; lia.
+    (do 2 constructor 1) => /=.
+    move: (nvar_sub (t2,t2) tl); rewrite nvar_cons fsetUid => Hx.
+    apply/leP; move: Hx.
+    by rewrite leq_eqVlt eq_sym (negbTE H).
+  - move=> pf froz s>????? H; subst.
+    rewrite/lex_seqT !measure_cons (fsetUC (vars (Tm_V _))); constructor.
+    by constructor 2=> /=; lia.
+  - move=> _ f s l p tl _ _ v _ vf v' _ _ _ _ H _.
+    rewrite/lex_seqT/measure/=.
+    do 2 constructor 1 => /=.
+    rewrite nvar_cons /map_prod1/=.
+    apply/leP/leq_ltn_trans.
+      apply/nvar_derefkv'.
+    rewrite !in_fset1 eq_sym in H *.
+    rewrite H.
+    rewrite (cardfsD1 v' (_ `|` [fset v'] `|` _)) !inE eqxx/= orbT add1n.
+    by rewrite !fsetDUl fsetDv fsetU0 .
+  - move=> _ f s l p t t1 t2 v ??? H1 H2 H3; subst.
+    rewrite/lex_seqT/measure/=.
+    do 2 constructor 1 => /=.
+    rewrite nvar_cons /map_prod1/=.
+    apply/leP/leq_ltn_trans.
+      apply/nvar_derefkv'.
+    rewrite H2 (cardfsD1 v (v|` _ `|` _)) !inE eqxx add1n.
+    by rewrite !fsetDUl fsetDv fset0U.
+  - move=> _ m s l p tl t1 t2 f1 f2 ? v ??? /eqP H.
+    rewrite/lex_seqT/measure/=nvar_comm.
+    constructor 1; constructor 2 => /=.
+    rewrite/nlhs/=; lia.
+  - move=> pf s _ l p tl t1 t2 f1 a1 ? f2 a2 ??? /eqP H; subst.
+    rewrite/lex_seqT/measure/=.
+    constructor 1; rewrite nvar_app.
+    constructor 2; rewrite/=.
+    rewrite /nlhs/= !addnA//.
   - apply/wf_lex_seqT.
 Defined.
 
 Lemma tmv_diff v v': (Tm_V v == Tm_V v') = false -> v != v'.
 Proof. by move=> H; case: eqP => //?; subst; rewrite eqxx in H. Qed.
 
-Ltac montanari_ind s b l :=
-  pattern s, b, l, (montanari s b l);
-  eapply montanari_ind;
-  [
-    have EMPTY := tt; move=> {}s {}fr ?? | 
-    have EQ_HD := tt; move=> {}s {}fr ? t1 t {}l ? /eqP ? IH| 
-    have APP   := tt; move=> {}s {}fr ??? {}l ? [//|] EQ _ f1 a1 ? f2 a2 ? IH | 
-    have OC_CH := tt; move=> {}s {}fr ??? {}l ? [//|] EQ _ v ? t ? vt | 
-    have FROZ2 := tt; move=> {}s {}fr ??? {}l ? [//|] EQ _ v ??? [//|] /negbT vt _ vf v' ? v'f; subst; have {}EQ:= tmv_diff EQ |
-    have MATCH := tt; move=> {}s {}fr ??? {}l ? [//|] EQ _ v ??? [//|] /negbT vt _ vf v' ? [//|] v'f _ IH; subst; have {}EQ:= tmv_diff EQ |
-    have FROZR := tt; move=> {}s {}fr ??? {}l ? [//|] EQ _ v ??? [//|] /negbT vt _ vf t ? NV | 
-    have UNIF  := tt; move=> {}s {}fr ??? {}l ? [//|] EQ _ v ? t ? [//|] /negbT vt _ [//|] /negbT vf _ IH|
-    have SWAP  := tt; move=> {}s {}b ??? {}l ? []// EQ _ t ? v ? NV IH | 
-    have FAIL  := tt; move=> {}s {}b ??? {}l ? [//|] EQ _ t1 ? t2 ? H
-  ]; subst.
+About montanari_ind.
 
+Definition is_var t := match t with Tm_V _ => true | _ => false end.
 
-Definition matching b t1 t2 s := montanari s b [::(deref s t1, deref s t2)].
-Definition unify := matching fset0.
+Lemma montanari_ind' pf frozen (P : Sigma -> seq (Tm * Tm) -> option Sigma -> Prop) :
+  (* empty list *)
+  (forall s, P s [::] (Some s)) ->
 
-Definition u := mk_Unif unify matching : Unif.
+  (* trivial equation *)
+  (forall s t1 tl,
+     P s tl (montanari pf frozen s tl) ->
+     P s ((t1, t1) :: tl) (montanari pf frozen s tl)) ->
+
+  (* app/app, flex head: failure *)
+  (forall s f1 a1 f2 a2 tl,
+     Tm_App f1 a1 != Tm_App f2 a2 ->
+     pf && (flex_head f1 || flex_head f2) ->
+     P s ((Tm_App f1 a1, Tm_App f2 a2) :: tl) None) ->
+
+  (* app/app, decomposition *)
+  (forall s f1 a1 f2 a2 tl,
+     Tm_App f1 a1 != Tm_App f2 a2 ->
+     ~~ (pf && (flex_head f1 || flex_head f2)) ->
+     P s [:: (f1, f2), (a1, a2) & tl] (montanari pf frozen s [:: (f1, f2), (a1, a2) & tl]) ->
+     P s ((Tm_App f1 a1, Tm_App f2 a2) :: tl)
+       (montanari pf frozen s [:: (f1, f2), (a1, a2) & tl])) ->
+
+  (* occurs check *)
+  (forall s v t2 tl,
+     Tm_V v != t2 ->
+     v \in vars t2 ->
+     P s ((Tm_V v, t2) :: tl) None) ->
+
+  (* frozen var vs frozen var: failure *)
+  (forall s v v0 tl,
+     v != v0 -> v \in frozen -> v0 \in frozen ->
+     P s ((Tm_V v, Tm_V v0) :: tl) None) ->
+
+  (* frozen var vs non-var: failure *)
+  (forall s v t2 tl,
+     v \notin vars t2 ->
+     v \in frozen ->
+     ~~ (is_var t2) ->
+     P s ((Tm_V v, t2) :: tl) None) ->
+
+  (* frozen var vs unfrozen var: bind the other one *)
+  (forall s v v0 tl,
+     v != v0 ->
+     v \in frozen -> v0 \notin frozen ->
+     P (deref_sigma v0 (Tm_V v) s) (deref_list v0 (Tm_V v) tl)
+       (montanari pf frozen (deref_sigma v0 (Tm_V v) s) (deref_list v0 (Tm_V v) tl)) ->
+     P s ((Tm_V v, Tm_V v0) :: tl)
+       (montanari pf frozen (deref_sigma v0 (Tm_V v) s) (deref_list v0 (Tm_V v) tl))) ->
+
+  (* unfrozen var: bind it *)
+  (forall s v t2 tl,
+     v \notin vars t2 ->
+     v \notin frozen ->
+     P (deref_sigma v t2 s) (deref_list v t2 tl)
+       (montanari pf frozen (deref_sigma v t2 s) (deref_list v t2 tl)) ->
+     P s ((Tm_V v, t2) :: tl)
+       (montanari pf frozen (deref_sigma v t2 s) (deref_list v t2 tl))) ->
+
+  (* non-var on the left, var on the right: swap *)
+  (forall s t1 v tl,
+    ~~ (is_var t1) ->
+     P s ((Tm_V v, t1) :: tl) (montanari pf frozen s ((Tm_V v, t1) :: tl)) ->
+     P s ((t1, Tm_V v) :: tl) (montanari pf frozen s ((Tm_V v, t1) :: tl))) ->
+
+  (* rigid/rigid mismatch: failure *)
+  (forall s p t2 tl,
+     Tm_P p != t2 -> ~~ is_var t2 ->
+     P s ((Tm_P p, t2) :: tl) None) ->
+  (forall s f a p tl,
+     P s ((Tm_App f a, Tm_P p) :: tl) None) ->
+
+  forall s l, P s l (montanari pf frozen s l).
+Proof.
+  move=> H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 s l.
+  apply: montanari_ind.
+  - by move=> *; subst; eauto.
+  - by move=> >?/eqP?;subst; apply: H2.
+  - by move=> >?[]// H _ ??????; apply: H3; subst; rewrite H.
+  - by move=> >?[]// E _> ?>? []// H _; apply: H4; subst; rewrite (H,E).
+  - by move=> >?[]//H _ ????; subst; apply: H5; rewrite H.
+  - by move=> >?[]//H _ ????[]//? _ ???; subst; apply: H6; rewrite eqV// in H; rewrite H.
+  - by move=> >? [] H// _ ????[]//????? []//h ?; subst; apply: H8; rewrite eqV in H; rewrite//(h,H).
+  - by move=> >?[]//??????[]//H ??[]???; subst => //*; apply: H7; rewrite//H.
+  - by move=> >?[]//? _ ???? []//H?[]//Z?; subst; apply: H9; rewrite (H,Z).
+  - by move=> >?[]//??[?||??]//????; subst; apply: H10.
+  - by move=> >?[]//H?[]>?[]>?// _; subst; apply: H11; rewrite//H.
+Qed.
+
+Ltac montanari_ind pf frozen s l :=
+  pattern pf, frozen, s, l, (montanari pf frozen s l);
+  eapply montanari_ind';
+  [ (* 1 *) have EMPTY_LIST := tt;  move=> {}s
+  | (* 2 *) have TRIVIAL_EQ := tt;  move=> {}s t {}l IH
+  | (* 3 *) have APP_APP_FLEX_FAIL := tt;  move=> {}s f1 a1 f2 a2 {}l Hneq Hflex
+  | (* 4 *) have APP_APP_DECOMP := tt;  move=> {}s f1 a1 f2 a2 {}l Hneq Hrigid IH
+  | (* 5 *) have OCCURS_CHECK := tt;  move=> {}s v t {}l Hneq Hocc
+  | (* 6 *) have FROZEN_FROZEN_FAIL := tt;  move=> {}s v v' {}l Hneq Hv Hv0
+  | (* 7 *) have FROZEN_NONVAR_FAIL := tt;  move=> {}s v t {}l Hocc Hv Hnv
+  | (* 8 *) have FROZEN_UNFROZEN_BIND := tt;  move=> {}s v v' {}l Hneq Hv Hv0 IH
+  | (* 9 *) have UNFROZEN_BIND := tt;  move=> {}s v t {}l Hocc Hv IH
+  | (* 10 *) have SWAP := tt; move=> {}s t v {}l Hnv IH
+  | (* 11 *) have RIGID_MISMATCH := tt; move=> {}s p t {}l Hneq Hnv
+  | (* 12 *) have APP_CONST_FAIL := tt; move=> {}s f a p {}l
+  ].
+  
+Definition matching pf froz t1 t2 s := montanari pf froz s [::(deref s t1, deref s t2)].
+Definition unify pf := matching pf fset0.
+
+Definition u := mk_Unif (unify true) (matching true) : Unif.
 
 Lemma idempotent_deref v s (vP: v \in domf s):
   idempotent s -> v \notin vars_tm (s [` vP]).
@@ -428,38 +491,38 @@ Proof.
 Qed.
 
 
-Lemma montanari_idempotent l s b s':
+Lemma montanari_idempotent pf l s froz s':
   idempotent s -> disjoint_L s l ->
-    montanari s b l = Some s' -> idempotent s'.
+    montanari pf froz s l = Some s' -> idempotent s'.
 Proof.
-  move: s'; montanari_ind s b l => s'/= A.
+  move: s'; montanari_ind pf froz s l => s'/= A.
   - by move=> _ [<-].
   - by rewrite disjoint_L_cons/= => /and3P[dt _]; apply: IH.
+  - by [].
   - rewrite disjoint_L_cons/= !fdisjointXU -!andbA => /and5P[d1 d2 d3 d4 D].
     by apply: IH; rewrite// !disjoint_L_cons/= d1 d2 d3 d4.
+  - by [].
   - by [].
   - by [].
   - rewrite disjoint_L_cons => /and3P[d1 d2 D]; apply: IH; last first.
       apply: disjoint_deref_sigma_deref_list; rewrite//.
       by rewrite inE eq_sym.
-    by apply/idempotent_deref_sigma; rewrite//inE; case: eqP => //?; subst; rewrite eqxx in EQ.
-  - by []. 
+    by apply/idempotent_deref_sigma; rewrite//inE eq_sym.
   - rewrite disjoint_L_cons => /and3P[d1 d2 D]; apply: IH; last first.
       apply: disjoint_deref_sigma_deref_list; rewrite//.
     by apply/idempotent_deref_sigma.
   - by rewrite disjoint_L_cons => /and3P[d1 d2 D]; apply: IH A _; rewrite disjoint_L_cons d1 d2.
   - by [].
+  - by [].
 Qed.
 
-Lemma matching_idempotent fv t1 t2 s s':
-  idempotent s -> matching fv t1 t2 s = Some s' -> idempotent s'.
+Lemma matching_idempotent pf fv t1 t2 s s':
+  idempotent s -> matching pf fv t1 t2 s = Some s' -> idempotent s'.
 Proof. by move=> I; apply/montanari_idempotent/disjoint_L_deref. Qed.
 
-Lemma unif_idempotent t1 t2 s s':
-  idempotent s -> unify t1 t2 s = Some s' -> idempotent s'.
+Lemma unif_idempotent pf t1 t2 s s':
+  idempotent s -> unify pf t1 t2 s = Some s' -> idempotent s'.
 Proof. apply/matching_idempotent. Qed.
-
-Definition is_var t := match t with Tm_V _ => true | _ => false end.
 
 Lemma deref_sigma_not_in v s t: v \notin codom_vars s ->
   deref_sigma v t s = s.[v <- t].
@@ -471,13 +534,13 @@ Proof.
   by apply/contra/H => {}H; apply/codom_varsP; eexists _,xs.
 Qed.
 
-Lemma unify_VR v t m: 
+Lemma unify_VR pf v t m: 
   v  \notin vars (deref m t) -> v \notin domf m -> ~~ is_var t ->
-  unify t (Tm_V v) m = Some (deref_sigma v (deref m t) m).
+  unify pf t (Tm_V v) m = Some (deref_sigma v (deref m t) m).
 Proof.
   rewrite/unify/matching => vt vd iv.
   rewrite montanari_equation deref_V not_fnd//=.
-  rewrite !(montanari_equation m)/= eq_sym.
+  rewrite !(montanari_equation _ _ m)/= eq_sym.
   rewrite !montanari_equation/=.
   rewrite ifF; last by destruct t.
   have -> : (Tm_V v == deref m t) = false.
@@ -486,9 +549,9 @@ Proof.
   destruct t => //.
 Qed.
 
-Lemma unify_Vr v t m: 
+Lemma unify_Vr pf v t m: 
   v \notin vars_tm t -> v \notin codom_vars m -> v \notin domf m -> ~~ is_var t ->
-  unify t (Tm_V v) m = Some m.[v <- deref m t].
+  unify pf t (Tm_V v) m = Some m.[v <- deref m t].
 Proof.
   move=> vt vc vd iv.
   have vdt : v \notin vars (deref m t).
@@ -619,17 +682,17 @@ Proof.
   by apply: fdisjointWr sx; rewrite fsubsetUr.
 Qed.
 
-Lemma montanari_extP s s' froz l:
-  idempotent s -> disjoint_L s l -> montanari s froz l = Some s' ->
+Lemma montanari_extP pf s s' froz l:
+  idempotent s -> disjoint_L s l -> montanari pf froz s l = Some s' ->
   exists2 sm : Sigma, s' = ext_sig sm s & ext_sigP froz sm s.
 Proof.
-  move: s'; montanari_ind s froz l => s' A //.
+  move: s'; montanari_ind pf froz s l => s' A //.
   - by move=> _ [<-]; exists fmap0; rewrite ?(ext_sig0,ext_sigP0).
   - by rewrite disjoint_L_cons/= => /and3P[D1 _ D2] M; have:= IH _ A D2 M.
   - rewrite !disjoint_L_cons/= !fdisjointXU -!andbA => /and5P[D1 D2 D3 D4 D] M.
     by have:= IH _ A _ M; rewrite !disjoint_L_cons D1 D2 D3 D4/= D => /(_ isT).
   - rewrite disjoint_L_cons/= !fdisjointX1 => /and3P[vs v's D] M.
-    have vt' : v' \notin vars (Tm_V v) by rewrite /=!inE in vt *; rewrite eq_sym.
+    have vt' : v' \notin vars (Tm_V v) by rewrite/= inE eq_sym.
     have D' : [disjoint  domf s  & vars (Tm_V v)] by rewrite fdisjointX1//.
     have /= := IH _ (idempotent_deref_sigma vt' D' A) (disjoint_L_set vt' D' D) M.
     move=> [x ? extP]; subst.
@@ -637,7 +700,7 @@ Proof.
       by apply: ext_sig_deref_sigma_set.
     by apply: ext_sigP_deref_sigma_set; rewrite//v'f.
   - rewrite disjoint_L_cons/= !fdisjointX1 => /and3P[vs D0 D] M.
-    have /= := IH _ (idempotent_deref_sigma vt D0 A) (disjoint_L_set vt D0 D) M.
+    have /= := IH _ (idempotent_deref_sigma Hocc D0 A) (disjoint_L_set Hocc D0 D) M.
     move=> [x ? extP]; subst.
     exists x.[v <- deref x t].
       by apply: ext_sig_deref_sigma_set.
@@ -646,17 +709,17 @@ Proof.
     by have:= IH _ A _ M; rewrite disjoint_L_cons/= D2 D1 => /(_ D3).
 Qed.
 
-Lemma matching_extP s s' b t1 t2:
-  idempotent s -> matching b t1 t2 s = Some s' ->
-  exists2 sm : Sigma, s' = ext_sig sm s & ext_sigP b sm s.
+Lemma matching_extP pf s s' froz t1 t2:
+  idempotent s -> matching pf froz t1 t2 s = Some s' ->
+  exists2 sm : Sigma, s' = ext_sig sm s & ext_sigP froz sm s.
 Proof.
   move=> A; rewrite/matching.
   by move=> /(montanari_extP A (disjoint_L_deref _ _ A)).
 Qed.
 
-Lemma montanari_ext b l s s': montanari s b l = Some s' -> domf s `<=` domf s'.
+Lemma montanari_ext pf b l s s': montanari pf b s l = Some s' -> domf s `<=` domf s'.
 Proof.
-  move: s'; montanari_ind s b l => s'//; try by apply: IH.
+  move: s'; montanari_ind pf b s l => s'//; try by apply: IH.
   - move=> [<-]//.
   - move=> /IH/fsubsetP => H; apply/fsubsetP => x xs.
     by have:= H x; rewrite inE xs orbT => /(_ isT).
@@ -666,10 +729,10 @@ Qed.
 
 Lemma varsL0: varsL [::] = fset0. Proof. by []. Qed.
 
-Lemma montanari_codom b l s s': idempotent s -> disjoint_L s l ->
-  montanari s b l = Some s' -> codom_vars s' `<=` vars_sigma s `|` varsL l.
+Lemma montanari_codom pf b l s s': idempotent s -> disjoint_L s l ->
+  montanari pf b s l = Some s' -> codom_vars s' `<=` vars_sigma s `|` varsL l.
 Proof.
-  move: s'; montanari_ind s b l => s' A//.
+  move: s'; montanari_ind pf b s l => s' A//.
   - by move=> _ [<-]; rewrite varsL0 fsetU0 fsubsetUr.
   - rewrite disjoint_L_cons => /and3P[D1 _ D] M.
     apply: fsubset_trans (IH _ A D M) _.
@@ -695,7 +758,7 @@ Proof.
     by apply/fsubsetP => x; rewrite !inE => /orP[]->; rewrite orbT.
   (* TODO: same proof (modulo commutativity) as previous case: externalize in a dedicate lemma *)
   - rewrite disjoint_L_cons [fst _]/= [snd _]/= => /and3P[D1 D2 D] M.
-    have:= IH _ (idempotent_deref_sigma vt D2 A) (disjoint_L_set vt D2 D) M.
+    have:= IH _ (idempotent_deref_sigma Hocc D2 A) (disjoint_L_set Hocc D2 D) M.
     move=> H; apply: fsubset_trans H _; rewrite varsL_cons fsetUA /map_prod1/= !fsetUA.
     rewrite fsubUset; apply/andP; split; last first.
       by apply/fsubsetP => x /deref_list_in; rewrite !inE; move=> /orP[]->; rewrite orbT.
@@ -712,9 +775,9 @@ Proof.
     rewrite !varsL_cons map_prod1_comm//; apply/fsetUC.
 Qed.
 
-Lemma montanari_ext1 b l s s': montanari s b l = Some s' -> domf s' `<=` domf s `|` (varsL l `\` b).
+Lemma montanari_ext1 pf b l s s': montanari pf b s l = Some s' -> domf s' `<=` domf s `|` (varsL l `\` b).
 Proof.
-  move: s'; montanari_ind s b l => s'//.
+  move: s'; montanari_ind pf b s l => s'//.
   - by move=> [<-]; rewrite varsL0 fset0D fsetU0.
   - move=> /IH{}IH.
     apply: fsubset_trans IH _; apply/fsubsetP => x; rewrite varsL_cons !inE/=.
@@ -724,24 +787,24 @@ Proof.
     by have:= fsubsetP IH _ xs; rewrite !inE; repeat case: (_ \in _) => //.
   - move=> {}/IH/fsubsetP H; apply/fsubsetP => x xs; rewrite varsL_cons !inE.
     have {H} := H x xs; rewrite !inE.
-    case: eqP => // xv'; subst; rewrite /= !(orbT,orbF)//; first by rewrite v'f orbT.
+    case: eqP => // xv'; subst; rewrite /= !(orbT,orbF)//; first by rewrite Hv0 orbT.
     case: (boolP (_ \in _)) => //=xsP; case: eqP => xv //=/andP[->]//=.
     by move/deref_list_in; rewrite inE => /orP[|//]/eqP?; subst.
   - move=> {}/IH/fsubsetP H; apply/fsubsetP => x xs; rewrite varsL_cons !inE.
     have {H} := H x xs; rewrite !inE.
-    case: eqP => // xv'; subst; rewrite /=; first by rewrite vf orbT.
+    case: eqP => // xv'; subst; rewrite /=; first by rewrite Hv orbT.
     case: (boolP (_ \in _)) => //=xsP/andP[->].
     by move=> /deref_list_in->.
   - move=> /IH/fsubsetP => H; apply/fsubsetP => x xs.
     by have:= H x xs; rewrite !varsL_cons map_prod1_comm//; apply/fsetUC.
 Qed.
 
-Lemma matching_ext1 fv t1 t2 s s' : 
-  matching fv t1 t2 s = Some s' -> domf s' `<=` domf s `|` ((vars (deref s t1)  `|` vars (deref s t2) ) `\` fv).
+Lemma matching_ext1 pf fv t1 t2 s s' : 
+  matching pf fv t1 t2 s = Some s' -> domf s' `<=` domf s `|` ((vars (deref s t1)  `|` vars (deref s t2) ) `\` fv).
 Proof. move=> /montanari_ext1; rewrite varsL_cons varsL0 fsetU0 //. Qed.
 
-Lemma matching_ext2 fv t1 t2 s s' : 
-  matching fv t1 t2 s = Some s' -> domf s' `<=` vars_sigma s `|` vars_tm t1 `|` vars_tm t2.
+Lemma matching_ext2 pf fv t1 t2 s s' : 
+  matching pf fv t1 t2 s = Some s' -> domf s' `<=` vars_sigma s `|` vars_tm t1 `|` vars_tm t2.
 Proof.
   move=> /matching_ext1 H; apply: fsubset_trans H _.
   rewrite fsetDUl !fsubUset; apply/and3P; split.
@@ -807,10 +870,10 @@ Proof.
   by case: eqP => vv.
 Qed.
 
-Lemma montanari_ext2 b l s s': idempotent s -> disjoint_L s l -> 
-  montanari s b l = Some s' -> exists (e:Sigma), [/\ [disjoint domf s & domf e] & s' = composition s e].
+Lemma montanari_ext2 pf b l s s': idempotent s -> disjoint_L s l -> 
+  montanari pf b s l = Some s' -> exists (e:Sigma), [/\ [disjoint domf s & domf e] & s' = composition s e].
 Proof.
-  move: s'; montanari_ind s b l => s' A//.
+  move: s'; montanari_ind pf b s l => s' A//.
   - by move=> _ [<-]; exists fmap0; rewrite compositions0 fdisjointX0.
   - by rewrite disjoint_L_cons => /and3P[d _]; apply: IH.
   - rewrite !disjoint_L_cons/= !fdisjointXU -!andbA => /and5P[d1 d2 d3 d4 D].
@@ -827,7 +890,7 @@ Proof.
     rewrite fdisjoint1X in H1.
     by apply: composition_deref_sigma.
   - rewrite disjoint_L_cons/= => /and3P[d1 d2 D] M.
-    have:= IH _ (idempotent_deref_sigma vt d2 A) (disjoint_L_set vt d2 D) M.
+    have:= IH _ (idempotent_deref_sigma Hocc d2 A) (disjoint_L_set Hocc d2 D) M.
     move=> [e[+ ?]]; subst.
     rewrite !fdisjointUX/= => /andP[H1 H2]. (*/andP[H3 H4].*)
     exists (e.[v <- deref e t]); split.
@@ -890,10 +953,10 @@ Proof.
   apply/eqP/didi/H.
 Qed.
 
-Lemma montanari_mp b l s s': idempotent s ->
-  disjoint_L s l -> montanari s b l = Some s' -> mp s s'.
+Lemma montanari_mp pf b l s s': idempotent s ->
+  disjoint_L s l -> montanari pf b s l = Some s' -> mp s s'.
 Proof.
-  move: s'; montanari_ind s b l => // s' A.
+  move: s'; montanari_ind pf b s l => // s' A.
   - by move=> _ [<-]; apply/mp_id.
   - by rewrite disjoint_L_cons => /and3P[H1 H2]; apply: IH.
   - rewrite disjoint_L_cons/= !fdisjointXU -!andbA => /and5P[D1 D2 D3 D4] D.
@@ -901,28 +964,28 @@ Proof.
   - rewrite disjoint_L_cons/=fdisjointX1 => /and3P[vs D H] M.
     rewrite fdisjointX1 in D.
     have ? : [disjoint domf s & vars (Tm_V v)] by rewrite fdisjointX1.
-    have ? : v' \notin vars (Tm_V v) by rewrite inE; case: eqP => ?; subst => //; rewrite eqxx in EQ.
+    have ? : v' \notin vars (Tm_V v) by rewrite inE eq_sym.
     apply/mp_derefkv/IH/M/disjoint_L_set => //.
     apply/idempotent_deref_sigma => //.
   - rewrite disjoint_L_cons/=fdisjointX1 => /and3P[vs D H] M.
-    have {}IH := IH _ (idempotent_deref_sigma vt D A) (disjoint_L_set vt D H) M.
+    have {}IH := IH _ (idempotent_deref_sigma Hocc D A) (disjoint_L_set Hocc D H) M.
     apply/mp_derefkv/IH => //.
   - rewrite disjoint_L_cons/= => /and3P[D1 D2 H]; apply: IH => //.
     by rewrite disjoint_L_cons/= D2 D1.
 Qed.
 
-Lemma montanari_set_deref' b s s' l x sub t: 
+Lemma montanari_set_deref' pf b s s' l x sub t: 
   idempotent s -> disjoint_L s l -> x + sub = s ->
-  montanari s b l = Some s' -> deref s' (deref sub t) = (deref s' t).
+  montanari pf b s l = Some s' -> deref s' (deref sub t) = (deref s' t).
 Proof.
   move=> A D ? M; subst.
   have:= montanari_mp A D M.
   by apply/mp_cat.
 Qed.
 
-Lemma montanari_set_deref v b s s' l (vs : v \in domf s) (vs': v \in domf s'): 
+Lemma montanari_set_deref pf v b s s' l (vs : v \in domf s) (vs': v \in domf s'): 
   idempotent s -> disjoint_L s l ->
-  montanari s b l = Some s' -> (deref s' s.[vs]) = s'.[vs'].
+  montanari pf b s l = Some s' -> (deref s' s.[vs]) = s'.[vs'].
 Proof.
   move=> A D M; subst.
   have:= montanari_mp A D M.
@@ -951,10 +1014,10 @@ Proof. by rewrite/unif_pair/map_prod1 eq_sym. Qed.
 
 Definition unifier s l := all (unif_pair s) l.
 
-Lemma montanariP b l s s': idempotent s -> disjoint_L s l ->
-  montanari s b l = Some s' -> unifier s' l.
+Lemma montanariP pf b l s s': idempotent s -> disjoint_L s l ->
+  montanari pf b s l = Some s' -> unifier s' l.
 Proof.
-  move: s'; montanari_ind s b l => s' A//.
+  move: s'; montanari_ind pf b s l => s' A//.
   - by rewrite disjoint_L_cons => /and3P[_ _]; rewrite/= unif_pair_refl; apply: IH.
   - rewrite disjoint_L_cons/= !fdisjointXU -2!andbA.
     move=> /and5P[D1 D2 D3 D4 D5] M.
@@ -985,9 +1048,9 @@ Proof.
     by rewrite/unif_pair/map_prod1/= !Hq//.
   - rewrite disjoint_L_cons/= => /and3P[D1 D2 D3] M.
     have A': idempotent [fmap x => derefkv v t s.[valP x]].[v <- t].
-      rewrite idempotent_set vt idempotent_rem.
+      rewrite idempotent_set Hocc idempotent_rem.
         rewrite !andTb; apply/andP; split => //.
-        have:= vt; apply/contra.
+        apply/contra/Hocc.
         move=> /varUP[z[/mapP[?/codomP[[t' t'P] ??]]]]; subst.
         move: t'P (t'P); rewrite {1}domf_rem !inE => /andP[H1 H2].
         simpl in H2 => t'P.
@@ -997,7 +1060,7 @@ Proof.
       by apply: idempotent_derefkv => //; rewrite vt.
     have D : disjoint_L [fmap x => derefkv v t s.[valP x]].[v <- t]
       [seq map_prod (derefkv v t) i | i <- l].
-      by apply/disjoint_L_set => //; rewrite vt.
+      by apply/disjoint_L_set; rewrite// Hocc.
     have {IH} := IH _ A' D M.
     rewrite unif_pair_v1 => H.
     apply/andP; split.
@@ -1021,8 +1084,8 @@ Proof.
 Qed.
 
 (*SNIPT: unify_P *)
-Lemma unify_P: 
-  forall t1 t2 s s', idempotent s -> unify t1 t2 s = Some s' -> deref s' t1 = deref s' t2.
+Lemma unify_P pf: 
+  forall t1 t2 s s', idempotent s -> unify pf t1 t2 s = Some s' -> deref s' t1 = deref s' t2.
 (*ENDSNIPT: unify_P *)
 Proof.
   move=> t1 t2 s s' A M.
@@ -1032,8 +1095,8 @@ Proof.
   by rewrite /unif_pair /map_prod1 !(montanari_set_deref' _ A DL (catf2 _) M) => /eqP.
 Qed.
 
-Lemma matchingP fv t1 t2 s s': idempotent s ->
-  matching fv t1 t2 s = Some s' -> deref s' t1 = deref s' t2.
+Lemma matchingP pf fv t1 t2 s s': idempotent s ->
+  matching pf fv t1 t2 s = Some s' -> deref s' t1 = deref s' t2.
 Proof.
   move=> A M.
   have DL : disjoint_L s [:: (deref s t1, deref s t2)].
@@ -1042,9 +1105,9 @@ Proof.
   by rewrite /unif_pair /map_prod1 !(montanari_set_deref' _ A DL (catf2 _) M) => /eqP.
 Qed.
 
-Lemma montanari_matching s f l s': idempotent s ->
+Lemma montanari_matching pf s f l s': idempotent s ->
   varsU (map vars_tm (map snd l)) `<=` f -> disjoint_L s l ->
-  montanari s f l = Some s' -> forall x, x \in l -> deref s' x.1 = x.2.
+  montanari pf f s l = Some s' -> forall x, x \in l -> deref s' x.1 = x.2.
 Proof.
   move=> A V D M x xl.
   have [e[D' ?]] := montanari_ext2 A D M; subst.
@@ -1070,20 +1133,20 @@ Qed.
 
 (*SNIPT: matching_disj *)
 Lemma matching_disj:
-  forall fv t1 t2 s s',
+  forall pf fv t1 t2 s s',
   idempotent s -> vars_tm (deref s t2) `<=` fv ->
-  matching fv t1 t2 s = Some s' -> deref s' t1 = deref s t2.
+  matching pf fv t1 t2 s = Some s' -> deref s' t1 = deref s t2.
 (*ENDSNIPT: matching_disj *)
 Proof.
-  move=> fv t1 t2 s s' A H M; have:= montanari_matching A _ _ M.
+  move=> pf fv t1 t2 s s' A H M; have:= montanari_matching A _ _ M.
   rewrite /= disjoint_L_cons/= fsetU0 H !idempotent_deref_disjoint// disjoint_L0.
   move=> /(_ isT isT _ (mem_head _ _))/=.
   rewrite derefxx//; apply/montanari_mp/M => //.
   by rewrite disjoint_L_cons/= !idempotent_deref_disjoint//disjoint_L0.
 Qed.
 
-Corollary mathingX fv t1 t2 s s' : idempotent s -> vars_tm (deref s t2) `<=` fv ->
-  matching fv t1 t2 s = Some s' -> forall v,
+Corollary mathingX pf fv t1 t2 s s' : idempotent s -> vars_tm (deref s t2) `<=` fv ->
+  matching pf fv t1 t2 s = Some s' -> forall v,
     v \in vars_tm (deref s t2) -> s.[? v] = s'.[? v].
 Proof.
   move=> A S M; have H:= matching_disj A S M.
@@ -1202,8 +1265,7 @@ Fixpoint tsize t :=
   end.
 
 Lemma deref_size_gt s v t (vs' : v \in domf s):
-  v \in vars t ->
-  (Tm_V v == t) = false ->
+  v \in vars t -> (Tm_V v != t) ->
   tsize (deref s t) > tsize s.[vs'].
 Proof.  
   elim: t => //=.
@@ -1223,13 +1285,18 @@ Proof.
   rewrite deref_V in_fnd/=; lia.
 Qed.
 
-Lemma exists_montanari f m l:
+Lemma exists_montanari frozen m l:
   idempotent m -> disjoint_L m l ->
-  (exists s, [/\ idempotent s, unifier s l & fdisjoint (domf s) f]) -> montanari m f l.
+  (exists s, [/\ idempotent s, unifier s l & fdisjoint (domf s) frozen]) -> 
+  montanari false frozen m l.
 Proof.
-  montanari_ind m f l => // A; subst.
+  montanari_ind false frozen m l => // A; subst.
   - rewrite !disjoint_L_cons/= => /and3P[D1 _ D3] [s [A' /andP[_ U] D]].
     by apply: IH => //; exists s.
+  (* - rewrite disjoint_L_cons /=!fdisjointXU -!andbA => /and5P[d1 d2 d3 d4 ml].
+    move=> [s' [A' /= /andP[+ U] s'fr]].
+    rewrite unif_pair_app => /andP[U1 U2].
+    admit. *)
   - rewrite disjoint_L_cons /=!fdisjointXU -!andbA => /and5P[d1 d2 d3 d4 ml].
     move=> [s' [A' /= /andP[+ U] s'fr]].
     rewrite unif_pair_app => /andP[U1 U2].
@@ -1242,31 +1309,31 @@ Proof.
     rewrite unif_pair_v1 => /eqP H.
     move: H; case: fndP => //= vs' H.
       have {}A := fdisjointP A' _ vs'.
-      by have:= deref_size_gt vs' vt EQ; rewrite H ltnn.
-    case: t EQ vt d2 H => // v' H; rewrite !inE/= !fdisjointX1.
+      by have:= deref_size_gt vs' Hocc; rewrite H ltnn Hneq => ->.
+    case: t Hneq Hocc d2 H => // v' H; rewrite !inE/= !fdisjointX1.
     by move=> /eqP? v'm v's'; subst; rewrite eqxx in H.
   - rewrite disjoint_L_cons/= => /and3P[mv mv' ml] [s [A' /andP[+ U] sf]].
     rewrite unif_pair_v1 deref_V.
-    have vs := fdisjointP_sym sf _ vf.
-    have v's := fdisjointP_sym sf _ v'f.
-    by rewrite !not_fnd//= eqV (negbTE EQ).
+    have vs := fdisjointP_sym sf _ Hv.
+    have v's := fdisjointP_sym sf _ Hv0.
+    by rewrite !not_fnd//= eqV (negbTE Hneq).
+  - move=> _ [s[A' /andP[+U]sf]].
+    have vs := fdisjointP_sym sf _ Hv.
+    rewrite unif_pair_v1 not_fnd//=.
+    destruct t => //.
   - rewrite !disjoint_L_cons/= => /and3P[D1 D2 ml].
     move=> [s [A' /= /andP[+ U] sf]]; rewrite unif_pair_v2.
-    have vs := fdisjointP_sym sf _ vf.
+    have vs := fdisjointP_sym sf _ Hv.
     rewrite deref_V not_fnd//=.
-    case: fndP => v's/=; last by rewrite /=eqV (negbTE EQ).
+    case: fndP => v's/=; last by rewrite /=eqV (negbTE Hneq).
     move=> /eqP H.
-    rewrite eq_sym in EQ.
+    rewrite eq_sym in Hneq.
     apply: IH => //.
       by apply: idempotent_deref_sigma; rewrite//inE.
       by apply: disjoint_L_set; rewrite//inE.
     exists s; split => //.
     apply: unifier_deref_list => //.
     by apply: mp_0set; rewrite deref_V not_fnd//=.
-  - move=> _ [s[A' /andP[+U]sf]].
-    have vs := fdisjointP_sym sf _ vf.
-    rewrite unif_pair_v1 not_fnd//=.
-    destruct t => //.
   - rewrite !disjoint_L_cons/= => /and3P[D1 D2 D].
     move=> [s' [A' /= /andP[+ U] sf]]; rewrite unif_pair_v1 => U1.
     apply: IH => //.
@@ -1276,13 +1343,13 @@ Proof.
       exists s'; split => //.
       apply: unifier_deref_list => //.
       by apply/mp_0set => //.
-    case: t EQ vt D2 H => //=[v']; rewrite !inE => ///eqP vt vv' D2.
+    case: t Hocc Hv D2 H => //=[v']; rewrite !inE => // vv' Hv D2.
     case: fndP => v's'; last by move=> [?]; subst; rewrite eqxx in vv'.
     move=> /= H.
     exists (deref_sigma v' (Tm_V v) s'); split => //.
       by apply/idempotent_deref_sigma => //; rewrite (inE,fdisjointX1)//eq_sym.
       move: U; elim: l {D} => //=[[t1 t2] l] IH /andP[+ {}/IH->]; rewrite andbT.
-      by rewrite/unif_pair/map_prod1/= => /eqP LL; apply/eqP; rewrite !unifier_x// in LL *.
+      by rewrite/unifier/unif_pair/map_prod1/= => /eqP LL; apply/eqP; rewrite !unifier_x// in LL *.
     rewrite/= fdisjointUX sf fdisjoint1X andbT.
     by apply: fdisjointP sf _ _.
   - rewrite disjoint_L_cons/= => /and3P[d1 d2 d3].
@@ -1290,9 +1357,8 @@ Proof.
     apply: IH => //.
       by rewrite disjoint_L_cons/= d1 d2.
     by exists s'; repeat split; rewrite//= unif_pair_sym U1.
-  - move=> D [x[A'/=/andP[+ U]]].
-    by destruct t1, t2 => //=; rewrite/unif_pair/map_prod1/= => /eqP[?]; 
-    subst; rewrite ?eqxx in EQ.
+  - by move=> D [x[A'/=/andP[+ U]]]; destruct t; rewrite///unif_pair/map_prod1/=(negbTE Hneq).
+  - by move=> D [x[A'/=]]//.
 Qed.
 
 Lemma idempotent_composition s1 s2:
@@ -1400,31 +1466,7 @@ Proof.
   rewrite deref_good_setL//deref_good_setR//.
 Qed.
 
-(* deref_deref_unif *)
-Lemma ddu s1 h1 s2 h2 q:
-  idempotent s1 -> idempotent s2 ->
-  [disjoint vars_tm h1 & vars_tm q] ->
-  [disjoint vars_tm h2 & vars_tm q] ->
-  [disjoint domf s1 & vars_tm h2] ->
-  [disjoint domf s2 & vars_tm h1] ->
-  deref s1 h1 = q ->
-  deref s2 h2 = q ->
-  unify h1 h2 fmap0.
-Proof.
-  move=> A1 A2 d1q d2q D1 D2 F1 F2.
-  apply: exists_montanari.
-    by apply/idempotent_0.
-    by rewrite disjoint_L_cons/= !fdisjoint0X disjoint_L0.
-  rewrite !deref_empty/=.
-  pose X := good_set s1 s2 h1 h2.
-  have GSC := good_set_codom D1 D2 F1 F2.
-  exists (good_set s1 s2 h1 h2).
-  rewrite fdisjointX0 andbT; repeat split.
-    by apply: idempotent_good_set d1q d2q GSC.
-  by apply: unif_pair_good_set; subst.
-Qed.
-
-Lemma matching_unify_transP fv s1 s2 q h1 h2:
+Lemma matching_unify_transP pf fv s1 s2 q h1 h2:
   idempotent s1 -> idempotent s2 ->
   [disjoint vars h1 & vars h2] ->
   [disjoint domf s1 & vars_tm q] -> 
@@ -1434,9 +1476,9 @@ Lemma matching_unify_transP fv s1 s2 q h1 h2:
   [disjoint vars_tm h1 & vars_tm q] -> 
   [disjoint vars_tm h2 & vars_tm q] -> 
   vars_tm q `<=` fv ->
-  matching fv h1 q s1 ->
-  matching fv h2 q s2 ->
-  unify h1 h2 fmap0.
+  matching pf fv h1 q s1 ->
+  matching pf fv h2 q s2 ->
+  unify false h1 h2 fmap0.
 Proof.
   move=> A1 A2 Dx d1q d2q H1 H2 dh1q dh2q /[dup] S1 S2.
   case M1: matching => [s1'|]//.
@@ -1451,24 +1493,39 @@ Proof.
   have /= MP2 := montanari_mp A2 (disjoint_L_deref _ _ A2) M2.
   have A1' := matching_idempotent A1 M1.
   have A2' := matching_idempotent A2 M2.
-  apply: ddu D1 D2 => //.
+  apply/exists_montanari.
+    by apply/idempotent_0.
+    by rewrite disjoint_L_cons/= !fdisjoint0X disjoint_L0.
+  rewrite !deref_empty/=.
+  exists (good_set s1' s2' h1 h2).
+  rewrite fdisjointX0 andbT; repeat split.
+    apply/idempotent_good_set/good_set_codom/D2/D1; rewrite//.
+      apply: fdisjointWl.
+        apply: matching_ext2 M1.
+      by rewrite 2!fdisjointUX H1 Dx fdisjoint_sym.
+    apply: fdisjointWl.
+      apply: matching_ext2 M2.
+    by rewrite 2!fdisjointUX H2 fdisjoint_sym Dx fdisjoint_sym.
+  have D12: domf s1' # vars h2.
     apply: fdisjointWl.
       apply: matching_ext2 M1.
     by rewrite 2!fdisjointUX H1 Dx fdisjoint_sym.
-  apply: fdisjointWl.
-    apply: matching_ext2 M2.
-  by rewrite 2!fdisjointUX H2 fdisjoint_sym Dx fdisjoint_sym.
+  have D21: domf s2' # vars h1.
+    apply: fdisjointWl.
+      apply: matching_ext2 M2.
+    by rewrite 2!fdisjointUX H2 fdisjoint_sym Dx fdisjoint_sym.
+  by apply: unif_pair_good_set; subst.
 Qed.
 
 (*SNIPT: matching_unify_transP*)
-Lemma matching_unify_trans fv h1 h2 q: 
+Lemma matching_unify_trans pf fv h1 h2 q: 
   [disjoint vars h1 & vars h2] ->
   [disjoint vars_tm h1 & vars_tm q] -> 
   [disjoint vars_tm h2 & vars_tm q] -> 
   vars_tm q `<=` fv ->
-  matching fv h1 q fmap0 ->
-  matching fv h2 q fmap0 ->
-  unify h1 h2 fmap0.
+  matching pf fv h1 q fmap0 ->
+  matching pf fv h2 q fmap0 ->
+  unify false h1 h2 fmap0.
 (*ENDSNIPT: matching_unify_transP*)
 Proof.
   move=> D0 D1 D2.
@@ -1705,7 +1762,7 @@ Lemma unif_ren_ac:
   forall t1 t2 t1' t2',
   alpha_equiv t1 t1' -> alpha_equiv t2 t2' -> 
   [disjoint vars_tm t1' & vars_tm t2'] ->
-  unify t1 t2 fmap0 -> unify t1' t2' fmap0.
+  unify false t1 t2 fmap0 -> unify false t1' t2' fmap0.
 (*ENDSNIPT: unif_ren *)  
 Proof.
   move=> t1 t2 t1' t2' [w[Iw -> tw]] [r[Ir -> tr]] {t1 t2}; case U: unify => [s|]// D3 _.
@@ -1784,7 +1841,7 @@ Qed.
 Lemma unif_ren:
   forall t1 t2 (x y: renaming_for t2) (z w: renaming_for t1),
   [disjoint vars_tm (ren z t1) & vars_tm (ren x t2)] ->
-  unify (ren w t1) (ren y t2) fmap0 -> unify (ren z t1) (ren x t2) fmap0.
+  unify false (ren w t1) (ren y t2) fmap0 -> unify false (ren z t1) (ren x t2) fmap0.
 (*ENDSNIPT: unif_ren1 *)  
 Proof.
   move=> t1 t2 x y z w.
@@ -1799,25 +1856,28 @@ Lemma eq_app f1 a1 f2 a2:
   (Tm_App f1 a1 == Tm_App f2 a2) = (f1 == f2) && (a1 == a2).
 Proof. do 3 case:eqP => //; congruence. Qed.
 
-Lemma montanari_all_forzen s b l:
+Lemma montanari_all_forzen pf s b l:
   varsL l `<=` b ->
-  montanari s b l = if all (fun '(x, y) => x == y) l then Some s else None.
+  montanari pf b s l = if all (fun '(x, y) => x == y) l then Some s else None.
 Proof.
-  montanari_ind s b l => //=.
+  montanari_ind pf b s l => //=.
   - rewrite varsL_cons !fsubUset eqxx => /andP[/andP[H1 _] H]/=.
     by apply: IH.
   - rewrite varsL_cons /map_prod1/= !fsubUset -3!andbA eq_app => /and5P[s1 s2 s3 s4 S].
+    rewrite ifF//=; do 2 case: eqP => //?; subst.
+    by rewrite eqxx in Hneq.
+  - rewrite varsL_cons /map_prod1/= !fsubUset -3!andbA eq_app => /and5P[s1 s2 s3 s4 S].
     rewrite !varsL_cons /map_prod1/= 4!fsubUset s1 s2 s3 s4 S in IH.
     by rewrite -andbA; apply: IH.
-  - by rewrite EQ.
-  - by case: eqP => //-[?]; subst; rewrite eqxx in EQ.
-  - by rewrite !varsL_cons/map_prod1/= !fsubUset !fsub1set vf v'f.
-  - by rewrite EQ.
-  - by rewrite varsL_cons /map_prod1/= !fsubUset -andbA fsub1set (negbTE vf).
+  - by rewrite (negbTE Hneq).
+  - by case: eqP => //-[?]; subst; rewrite eqxx in Hneq.
+  - by case: eqP => //?; subst.
+  - by rewrite /= varsL_cons /map_prod1/= !fsubUset !fsub1set (negbTE Hv0) andbF.
+  - by rewrite /= varsL_cons /map_prod1/= !fsubUset !fsub1set (negbTE Hv).
   - rewrite varsL_cons /map_prod1/= !fsubUset -andbA fsub1set => /and3P[H1 H2 H3].
     rewrite /= eq_sym in IH; apply: IH; rewrite !varsL_cons !fsubUset/= fsub1set.
     by rewrite H1 H2.
-  - by rewrite EQ/=.
+  - by rewrite (negbTE Hneq).
 Qed.
 
 Lemma all_ground_varsL l: all (map_prod1 andb ground) l -> varsL l = fset0.
@@ -1828,25 +1888,25 @@ Proof.
   rewrite/map_prod1 inE => /andP[/ground_vars_tm->/ground_vars_tm->]//.
 Qed.
 
-Lemma montanari_ground s b l:
+Lemma montanari_ground pf s b l:
   all (map_prod1 andb ground) l -> 
-  montanari s b l = if all (fun '(x, y) => x == y) l then Some s else None.
+  montanari pf b s l = if all (fun '(x, y) => x == y) l then Some s else None.
 Proof. by move=> /all_ground_varsL H; apply: montanari_all_forzen; rewrite H. Qed.
 
-Lemma matching_ground b s t1 t2: 
-  ground t1 -> ground t2 -> matching b t1 t2 s = if t1 == t2 then Some s else None.
+Lemma matching_ground pf b s t1 t2: 
+  ground t1 -> ground t2 -> matching pf b t1 t2 s = if t1 == t2 then Some s else None.
 Proof. by move=> G1 G2; rewrite/matching montanari_ground//=/map_prod1/=!ground_deref?G1//?G2//andbT. Qed.
 
-Lemma unify_ground s t1 t2: 
-  ground t1 -> ground t2 -> unify t1 t2 s = if t1 == t2 then Some s else None.
+Lemma unify_ground pf s t1 t2: 
+  ground t1 -> ground t2 -> unify pf t1 t2 s = if t1 == t2 then Some s else None.
 Proof. apply: matching_ground. Qed.
 
-Lemma unify_derefl s t1 t2: idempotent s ->
-  unify t1 t2 s = unify (deref s t1) t2 s.
+Lemma unify_derefl pf s t1 t2: idempotent s ->
+  unify pf t1 t2 s = unify pf (deref s t1) t2 s.
 Proof. move=> A; rewrite /unify/matching deref2//. Qed.
 
-Lemma unify_derefr s t1 t2: idempotent s ->
-  unify t1 t2 s = unify t1 (deref s t2) s.
+Lemma unify_derefr pf s t1 t2: idempotent s ->
+  unify pf t1 t2 s = unify pf t1 (deref s t2) s.
 Proof. move=> A; rewrite /unify/matching deref2//. Qed.
 
 Lemma add_eq0 a b: ((addn a b) == 0) = (a == 0) && (b == 0).
@@ -1898,18 +1958,23 @@ Proof.
   by rewrite !derefkv_not_in//.
 Qed.
 
-Lemma montanari_refl s f t tl: (montanari s f ((t, t) :: tl)) = montanari s f tl.
+Lemma montanari_refl pf s f t tl: (montanari pf f s ((t, t) :: tl)) = montanari pf f s tl.
 Proof. by rewrite montanari_equation eqxx. Qed.
 
-Lemma montanari_nil s f: (montanari s f [::]) = Some s.
+Lemma montanari_nil pf s f: (montanari pf f s [::]) = Some s.
 Proof. by rewrite montanari_equation. Qed.
 
-Lemma montanari_app s1 fv x1 x2 b1 b2 xs:
-  montanari s1 fv ((Tm_App x1 b1, Tm_App x2 b2) :: xs) =
-  montanari s1 fv ((x1,x2) :: (b1, b2) :: xs).
+Lemma montanari_app pf s1 fv x1 x2 b1 b2 xs:
+  montanari pf fv s1 ((Tm_App x1 b1, Tm_App x2 b2) :: xs) =
+  if pf ∧ (flex_head x1 || flex_head x2) then 
+    if Tm_App x1 b1 == Tm_App x2 b2 then 
+      montanari pf fv s1 xs
+    else None
+  else 
+    montanari pf fv s1 ((x1,x2) :: (b1, b2) :: xs).
 Proof.
   rewrite montanari_equation; case: eqP => //.
-  by move=> [->->]; rewrite !montanari_refl.
+  by move=> [->->]{x1 b1}; rewrite !montanari_refl if_same.
 Qed.
 
 Definition simpl_montanari:= (montanari_refl, montanari_nil, montanari_app).
@@ -1939,19 +2004,23 @@ Proof.
   by have:= forallP H [`vd]; rewrite valPE ffunE/= eqxx.
 Qed.
 
-Lemma montanari_cat s f xs ys: idempotent s ->
+Lemma montanari_cat pf s froz xs ys: idempotent s ->
   disjoint_L s xs -> disjoint_L s ys ->
-  montanari s f (xs ++ ys) = obind (fun x => montanari x f (deref_lists x ys)) (montanari s f xs).
+  montanari pf froz s (xs ++ ys) = obind (fun x => montanari pf froz x (deref_lists x ys)) (montanari pf froz s xs).
 Proof.
-  move: ys; montanari_ind s f xs => ys A + Dys//=.
+  move: ys; montanari_ind pf froz s xs => ys A + Dys//=.
   - by rewrite deref_lists_disjoint//.
   - by rewrite disjoint_L_cons => /and3P[D1 _ Dl]; rewrite simpl_montanari IH//.
   - rewrite disjoint_L_cons/= !fdisjointXU -!andbA => /and5P[d1 d2 d3 d4 d5].
-    by rewrite simpl_montanari -2!cat_cons -IH//!disjoint_L_cons/=d1 d2 d3 d4.
-  - by rewrite montanari_equation EQ vt.
-  - by rewrite montanari_equation eqV (negbTE EQ) (negbTE vt) vf v'f.
+    by rewrite montanari_equation (negbTE Hneq) Hflex//.
+  - rewrite disjoint_L_cons/= !fdisjointXU -!andbA => /and5P[d1 d2 d3 d4 d5].
+    by rewrite montanari_equation (negbTE Hneq) (negbTE Hrigid)// IH//!disjoint_L_cons d1 d2 d3 d4.
+  - by rewrite montanari_equation (negbTE Hneq) Hocc.
+  - by rewrite montanari_equation eqV (negbTE Hneq) /= in_fset1 (negbTE Hneq) Hv Hv0.
   - rewrite disjoint_L_cons/= => /and3P[H1 H2 H3].
-    rewrite montanari_equation eqV !inE (negbTE EQ)/= vf v'f.
+    by rewrite montanari_equation (negbTE Hocc) Hv; destruct t.
+  - rewrite disjoint_L_cons/= => /and3P[H1 H2 H3].
+    rewrite montanari_equation eqV !inE (negbTE Hneq)/= Hv (negbTE Hv0).
     have vv: v'  \notin vars (Tm_V v) by rewrite inE eq_sym.
     have AD : idempotent (deref_sigma v' (Tm_V v) s).
       by apply/idempotent_deref_sigma.
@@ -1961,42 +2030,73 @@ Proof.
     case X: montanari => //=[s'].
     have MP := montanari_mp AD DL X.
     by rewrite (deref_list_deref_lists _ MP).
-  - by rewrite montanari_equation EQ vf (negbTE vt); destruct t.
   - rewrite disjoint_L_cons/= => /and3P[H1 H2 H3].
-    rewrite montanari_equation EQ (negbTE vf) (negbTE vt).
+    rewrite montanari_equation (negbTE Hv) (negbTE Hocc).
     have AD : idempotent (deref_sigma v t s) by apply/idempotent_deref_sigma.
     have DL: disjoint_L (deref_sigma v t s) (deref_list v t xs).
       by apply: disjoint_deref_sigma_deref_list.
     rewrite deref_list_cat IH//=; only 2: by apply: disjoint_deref_sigma_deref_list.
-    case X: montanari => //=[s'].
-    have MP := montanari_mp AD DL X.
-    by rewrite (deref_list_deref_lists _ MP).
-  - rewrite disjoint_L_cons => /and3P[d1 d2 d3]; rewrite montanari_equation EQ.
+    rewrite ifF.
+      case X: montanari => //=[s'].
+      have MP := montanari_mp AD DL X.
+      by rewrite (deref_list_deref_lists _ MP).
+    by case: eqP => ?; subst; rewrite //= in_fset1 eqxx in Hocc.  
+  - rewrite disjoint_L_cons => /and3P[d1 d2 d3]; rewrite montanari_equation.
     by destruct t => //=; rewrite-IH//disjoint_L_cons d3/=?d1?d2.
-  - by rewrite montanari_equation EQ; destruct t1 => //; destruct t2 => //.
+  - by rewrite montanari_equation (negbTE Hneq); destruct t.
+  - by rewrite montanari_equation.
 Qed.
 
-Lemma montanari_cons s f x xs: idempotent s ->
+Lemma montanari_cons pf s f x xs: idempotent s ->
   domf s # vars x.1 ->  domf s # vars x.2 -> disjoint_L s xs ->
-  montanari s f (x :: xs) = obind (fun x => montanari x f (deref_lists x xs)) (montanari s f [::x]).
+  montanari pf f s (x :: xs) = obind (fun x => montanari pf f x (deref_lists x xs)) (montanari pf f s [::x]).
 Proof. by move=> A D1 D2 DL; rewrite -montanari_cat// disjoint_L_cons disjoint_L0 D1 D2. Qed.
 
-Lemma unify_V_0r v t: v \notin vars_tm t -> ~~ is_var t ->
-  unify t (Tm_V v) fmap0 = Some fmap0.[v <- t].
+Lemma unify_V_0r pf v t: v \notin vars_tm t -> ~~ is_var t ->
+  unify pf t (Tm_V v) fmap0 = Some fmap0.[v <- t].
 Proof. by move=> H1 H2; rewrite unify_Vr//=(codom_vars0,deref_empty). Qed.
 
-Lemma matching_refl f t s: matching f t t s = Some s.
+Lemma matching_refl pf f t s: matching pf f t t s = Some s.
 Proof. by rewrite/matching !simpl_montanari. Qed.
  
-Lemma unify_refl t s: unify t t s = Some s.
+Lemma unify_refl pf t s: unify pf t t s = Some s.
 Proof. apply: matching_refl. Qed.
 
-Lemma matching_app fv x1 x2 b1 b2 s1: idempotent s1 ->
-  matching fv (Tm_App x1 b1) (Tm_App x2 b2) s1 = 
-    obind (matching fv b1 b2) (matching fv x1 x2 s1).
+Lemma get_tm_hd_deref s t:
+  match get_tm_hd t with
+  | inl p => get_tm_hd (deref s t) = inl p
+  | inr v =>
+    get_tm_hd (deref s t) = 
+      if s.[?v] is Some t then get_tm_hd t
+      else inr v
+  end.
+Proof. by elim: t => //= v; auto; case: (fndP s v). Qed.
+
+Lemma flex_head_deref s t:
+  flex_head (deref s t) =
+    match get_tm_hd t with
+    | inl p => false
+    | inr v =>
+        if s.[?v] is Some t then flex_head t
+        else true
+  end.
+Proof. by elim: t => //= v; auto; case: (fndP s v). Qed.
+
+
+Lemma matching_app pf fv x1 x2 b1 b2 s1: idempotent s1 ->
+  matching pf fv (Tm_App x1 b1) (Tm_App x2 b2) s1 = 
+    if pf && (flex_head (deref s1 x1) || flex_head (deref s1 x2))  then 
+      if ((deref s1 x1) == (deref s1 x2)) && (deref s1 b1 == deref s1 b2) then Some s1
+      else None
+    else
+    obind (matching pf fv b1 b2) (matching pf fv x1 x2 s1).
 Proof.
   move=> A.
   rewrite/matching !deref_App !simpl_montanari.
+  case: ifP => //=.
+    case: eqP => //=; first by move=> [->->]; rewrite !eqxx.
+    by do 2 case: eqP => //; congruence.
+  move=> _.
   rewrite montanari_cons//=?idempotent_deref_disjoint// ?disjoint_L_deref//.
   case M: montanari => //=[s'].
   have MP : mp s1 s'.
@@ -2004,7 +2104,36 @@ Proof.
   rewrite/map_prod/=!derefxx//.
 Qed.
 
-Lemma unify_app x1 x2 b1 b2 s1: idempotent s1 ->
-  unify (Tm_App x1 b1) (Tm_App x2 b2) s1 = 
-    obind (unify b1 b2) (unify x1 x2 s1).
+Lemma unify_app pf x1 x2 b1 b2 s1: idempotent s1 ->
+  unify pf (Tm_App x1 b1) (Tm_App x2 b2) s1 =
+    if pf && (flex_head (deref s1 x1) || flex_head (deref s1 x2))  then 
+      if ((deref s1 x1) == (deref s1 x2)) && (deref s1 b1 == deref s1 b2) then Some s1
+      else None
+    else
+    obind (unify pf b1 b2) (unify pf x1 x2 s1).
 Proof. by apply: matching_app. Qed.
+
+Lemma matching_Vd pf f (v: V) t s: v \notin vars_sigma s -> v \notin f -> 
+  v \notin (vars t) -> matching pf f (Tm_V v) t s = Some s.[v <- deref s t].
+Proof.
+  move=> /[dup]; rewrite {1}inE => /norP[vd vc] vs vf vt.
+  rewrite/matching.
+  rewrite not_in_deref/=; last rewrite fdisjointX1//.
+  rewrite montanari_equation (negbTE vf).
+  rewrite ifF; last first.
+    case: eqP => //; subst.
+    move: vc vt.
+    destruct t; rewrite//=!inE; case: eqP => //=vv1.
+    case: fndP => //= v1s + _.
+      by move=> +/= H; move=> /codom_varsP[]; exists v0,v1s; rewrite -H/= inE.
+    by move=> +[?]; subst.
+  rewrite ifF; last first.
+    move: (conj vt vc) => /norP.
+    apply: contraNF.
+    by move=> /fsubsetP-/(_ _ (vars_tm_deref_sub _ _)); rewrite inE orbC.
+  rewrite montanari_equation/=/deref_sigma; do 2 f_equal.
+  apply/fmapP => k.
+  case: fndP => ks; last by rewrite not_fnd.
+  rewrite ffunE valPE/derefkv in_fnd not_in_deref//= fsetU0 fdisjoint1X.
+  by apply/contra/vc => H; apply/codom_varsP; eexists _,ks.
+Qed.

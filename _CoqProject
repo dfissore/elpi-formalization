@@ -44,5 +44,5 @@ theories/determinacy.v
 theories/once.v
 
 
-theories/typechecker.v
+theories/typechecker1.v
 # attic/check_ho.v

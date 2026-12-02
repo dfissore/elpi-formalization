@@ -52,7 +52,7 @@ Qed.
 
 Section check.
   (* Variable u : Unif. *)
-  Definition u : Unif := mk_Unif unify matching.
+  (* Definition u : Unif := mk_Unif unify matching. *)
   Notation runT := (runT u).
 
   Fixpoint has_cut A :=

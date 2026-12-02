@@ -114,4 +114,12 @@ Proof.
     case: B => /=[[|[]]|[]s3 s4]// => /andP[C1 C2]; f_equal => /=; auto.
 Qed.
 
+Lemma min_weak_compat t1 t2: compat_type t1 t2 -> min (weak t1) t2 = t2
+with max_string_compat t1 t2: compat_type t1 t2 -> max (strong t1) t2 = t2.
+Proof.
+  all: rewrite/min/max in min_weak_compat max_string_compat *.
+  all: case: t1 => [[|[]]|[] tl1 tr1]; case: t2 => [[|[]]|[] tl2 tr2]//=;
+    move=> /andP[C1 C2]; f_equal; auto.
+Qed.
+
 Global Hint Resolve compat_type_refl : core.

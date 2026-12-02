@@ -61,7 +61,7 @@ Section mut_excl.
   | Tm_P p, Tm_P p' => if p == p' then sP.[?p] else None
   | Tm_App f a, Tm_App f' a' =>
     if H_head sP f f' is Some (arr m _ r) then
-      if (m == output) || lang.unify u f f' fmap0 then Some r
+      if (m == output) || unify false f f' fmap0 then Some r
       else None
     else None
   | _, _ => None
@@ -116,9 +116,7 @@ Section mut_excl.
   Lemma is_det_cder s s1 c: tm_is_det s c -> tm_is_det s (deref s1 c).
   Proof. elim: c s => //=[p|f Hf a Ha] s; rewrite ?deref_P//. Qed.
 End mut_excl.
-
-Definition u := mk_Unif unify matching.
-
+ 
 Lemma eat_ty_inp n t m t1 t2:
   eat_ty n t = Some (arr m t1 t2) ->
   good_mode t -> arri t2 -> m = input.
@@ -226,7 +224,7 @@ Lemma query_head_matchingI sP v1 query head s1 r:
   good_modes sP ->
   fdisjoint (domf s1) v1 ->
   query_head u sP v1 query head s1 = Some r -> arri r.1 ->
-  matching v1 head query s1.
+  matching false v1 head query s1.
 Proof.
   move=> A GM sq H AI.
   apply: exists_montanari => //.
@@ -291,7 +289,7 @@ Lemma SHS sP fv query hd2 hd1 (s1 s2:Sigma):
   [disjoint domf s2 & vars query] ->
   query_head u sP fv query hd1 s1 ->
   query_head u sP fv query hd2 s2 ->
-  H_head u sP hd1 hd2.
+  H_head sP hd1 hd2.
 Proof.
   move=> GM A1 A2  s1fv s2fv.
   elim: query hd1 hd2 => //=[p|f Hf a _];
@@ -340,7 +338,7 @@ Lemma HSH sP rules hd query s:
   [disjoint vars_sigma s & v_prog rules] ->
   [disjoint vars_sigma s & vars_tm hd] ->
   query_head u sP (get_input_vars sP query).1 query hd s ->
-  select_head u sP hd rules = [::] ->
+  select_head sP hd rules = [::] ->
   select u sP query rules s = [::].
 Proof.
   move=> GM.
@@ -361,7 +359,7 @@ Qed.
 Lemma H_head_ren_aux sP hd q (x y:renaming_for hd) (z w: renaming_for q):
   [disjoint codomf z & codomf x] ->
   [disjoint codomf w & codomf y] ->
-  (H_head u sP (ren z q) (ren x hd)) = H_head u sP (ren w q) (ren y hd).
+  (H_head sP (ren z q) (ren x hd)) = H_head sP (ren w q) (ren y hd).
 Proof.
   move: x y z w => [[x/= Ix Dx] Vx] [[y/= Iy Dy] Vy][[z/= Iz Dz] Vz][[w/= Iw Dw] Vw]/= D1 D2.
   elim: q hd Vx Vy Vz Vw => //=[p|f Hf a Ha][p'|//|f' a']//=.
@@ -369,7 +367,7 @@ Proof.
   have {Hf} := Hf f' fx' fy' fz fw.
   case: H_head => [s'|]//=; case: H_head => [s|]//=[?]; subst.
   case: s => //=-[]//=_ s.
-  have ->// : isSome (unify (ren z f) (ren x f') fmap0) = isSome (unify (ren w f) (ren y f') fmap0).
+  have ->// : isSome (unify false (ren z f) (ren x f') fmap0) = isSome (unify false (ren w f) (ren y f') fmap0).
   have H: vars (ren z f) # vars (ren x f').
     apply: fdisjointWl (vars_tm_ren_sub fz) _.
     by apply: fdisjointWr (vars_tm_ren_sub _) _. 
@@ -418,8 +416,8 @@ Lemma H_head_ren sP fv1 fv2 t xs fx fy q:
   fresh (vars t) <= (fresh_rules fv2 xs).1 ->
   (lang.rename (fresh_rules fv1 xs).1 fmap0 t).1.1 <= fx ->
   (lang.rename (fresh_rules fv2 xs).1 fmap0 t).1.1 <= fy ->
-  H_head u sP ((lang.rename fx fmap0 q).2) ((lang.rename (fresh_rules fv1 xs).1 fmap0 t).2) =
-  H_head u sP ((lang.rename fy fmap0 q).2) ((lang.rename (fresh_rules fv2 xs).1 fmap0 t).2).
+  H_head sP ((lang.rename fx fmap0 q).2) ((lang.rename (fresh_rules fv1 xs).1 fmap0 t).2) =
+  H_head sP ((lang.rename fy fmap0 q).2) ((lang.rename (fresh_rules fv2 xs).1 fmap0 t).2).
 Proof.
   move=> qx qy tr1 tr2.
   rewrite/lang.rename/=.
@@ -461,8 +459,8 @@ Lemma select_head_ren sP rs fx fy fv1 fv2 hd:
   fresh (v_prog rs) <= fv1 -> fresh (v_prog rs) <= fv2 ->
   fresh (vars hd) <= fv1 ->  fresh (vars hd) <= fv2 ->
   FRS1.1 <= fx ->  FRS2.1 <= fy ->
-  select_head u sP ((lang.rename fx fmap0 hd).2) FRS1.2 = [::] ->
-  select_head u sP ((lang.rename fy fmap0 hd).2) FRS2.2 = [::].
+  select_head sP ((lang.rename fx fmap0 hd).2) FRS1.2 = [::] ->
+  select_head sP ((lang.rename fy fmap0 hd).2) FRS2.2 = [::].
 Proof.
   rewrite/=.
   elim: rs fv1 fv2 => //= x xs IH fv1 fv2.
@@ -471,7 +469,7 @@ Proof.
   rewrite !head_fresh_rule.
   case H: H_head => //= S.
   rewrite (IH fv1)//; only 2,3: by apply: (leq_trans (fresh_rule_sub _ _)); eassumption.
-  replace (H_head _ _ _ _) with (@None (lang.S)) => //.
+  replace (H_head _ _ _) with (@None (lang.S)) => //.
   rewrite-H.
   have Fx: fresh (vars hd) <= fx.
     by apply/leq_trans/F1/leq_trans/fresh_rule_sub/leq_trans/fresh_rules_sub.
@@ -513,7 +511,7 @@ Proof.
 Qed.
 
 Lemma mut_exclP p fv c s1:
-  mut_excl u p -> 
+  mut_excl p -> 
     tm_is_det p (deref s1 c) ->
       all_but_last (fun x => has_cut_seq x.2) (bc u p fv c s1).2.
 Proof.
@@ -592,14 +590,14 @@ Proof. by elim: L => //= x xs IH /andP[->/IH->]; case: xs {IH}. Qed.
 
 Lemma all_cut_select_head sP t rs fv:
   all_rs_cut rs ->
-  all_rs_cut (select_head u sP t (fresh_rules fv rs).2).
+  all_rs_cut (select_head sP t (fresh_rules fv rs).2).
 Proof.
   elim: rs fv t => //=[[hd bo]]/= rs IH fv t /andP[H1 H2].
   rewrite !push/= head_fresh_rule/=; case: ifP; last by eauto.
   by rewrite/=/fresh_rule !push/= IH//has_cut_seq_fresh /= H1.
 Qed.
 
-Lemma all_cut_mut_excl p: good_modes p.(sig) -> all_cut p -> mut_excl u p.
+Lemma all_cut_mut_excl p: good_modes p.(sig) -> all_cut p -> mut_excl p.
 Proof.
   rewrite/all_cut/mut_excl push/= => ->/=.
   case: p => /= r s.

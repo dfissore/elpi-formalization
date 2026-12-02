@@ -280,10 +280,10 @@ Proof.
 Qed.
 
 
-Lemma montanariPmgu b l s mgu: idempotent s -> disjoint_L s l ->
-  montanari s b l = Some mgu -> mgu_help s mgu l.
+Lemma montanariPmgu pf b l s mgu: idempotent s -> disjoint_L s l ->
+  montanari pf b s l = Some mgu -> mgu_help s mgu l.
 Proof.
-  move: mgu; montanari_ind s b l => mgu A//; cycle -1.
+  move: mgu; montanari_ind pf b s l => mgu A//; cycle -1.
   - rewrite disjoint_L_cons/= => /and3P[d1 d2 D M].
     have {IH M} := IH _ A _ M; rewrite disjoint_L_cons/= d2 d1 D.
     move=> /(_ isT).
@@ -295,12 +295,11 @@ Proof.
     by rewrite !disjoint_L_cons/=d1 d2 d3 d4.
   - rewrite disjoint_L_cons/= => /and3P[D1 D2 D3] M.
     have {M IH} := IH _ (idempotent_deref_sigma _ _ A) (disjoint_deref_sigma_deref_list A _ _ _) M.
-    rewrite inE in vt.
-    rewrite inE/= eq_sym => /(_ vt D1 D1 vt D3) IH.
+    rewrite inE/= eq_sym => /(_ Hneq D1 D1 Hneq D3) IH.
     apply: mgu_help_cons_comm; rewrite !fdisjointX1 in D1, D2.
     by apply: mgu_help_deref_sigma IH; rewrite//(inE,fdisjointX1)//eq_sym.
   - rewrite disjoint_L_cons/= => /and3P[D1 D2 D3] M.
-    have {M}IH := IH _ (idempotent_deref_sigma vt D2 A) (disjoint_deref_sigma_deref_list A D2 vt D3) M.
+    have {M}IH := IH _ (idempotent_deref_sigma Hocc D2 A) (disjoint_deref_sigma_deref_list A D2 Hocc D3) M.
     by apply: mgu_help_deref_sigma IH; rewrite fdisjointX1 in D1. 
 Qed.
 
@@ -315,8 +314,8 @@ Lemma is_mgu0 s: idempotent s -> is_mgu fmap0 s.
 Proof. by exists s => //t; rewrite deref_empty. Qed.
 
 (*SNIPT: unif_correct *)
-Lemma unify_correct t1 t2 s:
-  unify t1 t2 fmap0 = Some s -> mgu s t1 t2.
+Lemma unify_correct pf t1 t2 s:
+  unify pf t1 t2 fmap0 = Some s -> mgu s t1 t2.
 (*ENDSNIPT: unif_correct *)
 Proof.
   move=> U.
@@ -334,7 +333,7 @@ Print Assumptions mgu_help_deref_sigma.
 
 (*SNIPT: unify_complete *)
 Lemma unify_complete:
-  forall t1 t2, (exists s, idempotent s /\ deref s t1 = deref s t2) -> exists s', unify t1 t2 fmap0 = Some s'.
+  forall t1 t2, (exists s, idempotent s /\ deref s t1 = deref s t2) -> exists s', unify false t1 t2 fmap0 = Some s'.
 (*ENDSNIPT: unify_complete *)
 Proof.
   move=> t1 t2 [sx [H1 H2]].
