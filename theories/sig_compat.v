@@ -123,3 +123,82 @@ Proof.
 Qed.
 
 Global Hint Resolve compat_type_refl : core.
+
+Lemma compat_type_arrP q m a' b':
+  reflect (exists a b, 
+    [/\ q = arr m a b, compat_type a a' & compat_type b b']) 
+  (compat_type q (arr m a' b')).
+Proof.
+  case: q => [b|m' a b].
+    replace (compat_type _ _) with false; last by (case: b => >; case: m).
+    by constructor => -[x[y[]]].
+  rewrite compat_type_arr.
+  case B: (_ && _); constructor.
+    by move: B => /and3P[/eqP->H1 H2]; do 3 eexists => //.
+  apply/contraFnot/B => -[x[y[[???]]]]; subst.
+  by move=> ->; rewrite eqxx.
+Qed.
+
+Section cincl.
+  Definition cincl s1 s2 := compat_type s1 s2 && incl s1 s2.
+
+  Lemma cincl_weakr t1 t2: cincl t1 t2 -> cincl t1 (weak t2).
+  Proof. by rewrite/cincl => /andP[C1 I1]; rewrite compat_type_weak incl_weakr//C1. Qed.
+
+  Lemma cincl_weakrR t1 t2: compat_type t1 t2 -> cincl t1 (weak t2).
+  Proof. by rewrite/cincl => C1; rewrite compat_type_weak C1 compat_type_incl_weak//. Qed.
+
+  Lemma cincl_weakeq t1 t2: cincl t1 t2 -> (weak t1) = (weak t2).
+  Proof. by move=> /andP[/compat_type_weak_eq]. Qed.
+
+  Lemma cinclR_min C A B: cincl C A -> cincl C B -> cincl C (min A B) .
+  Proof.
+    rewrite/cincl => /andP[cca ica] /andP[ccb icb].
+    rewrite inclR_min// andbT.
+    apply/compat_type_trans/compat_type_minR => //.
+    by apply/compat_type_trans/ccb; rewrite compat_type_comm.
+  Qed.
+
+  Lemma cinclL_min C A B: compat_type A B -> (cincl B C || cincl A C) -> cincl (min A B) C.
+  Proof.
+    move=> cab /orP[]/andP[C1 I1]; rewrite /cincl; apply/andP; split.
+      by rewrite compat_type_comm min_comm; apply/compat_type_trans/compat_type_minR; rewrite compat_type_comm.
+      by rewrite min_comm inclL_min.
+      by rewrite compat_type_comm; apply/compat_type_trans/compat_type_minR; rewrite//compat_type_comm.
+    by rewrite inclL_min.
+  Qed.
+
+  Lemma cincl_trans : transitive cincl.
+  Proof. by move=> x y z /andP[C1 I1] /andP[C2 I2]; rewrite /cincl (incl_trans I1 I2) (compat_type_trans C1 C2). Qed.
+
+  Lemma cincl_refl: reflexive cincl.
+  Proof. by rewrite /cincl/reflexive => x; rewrite compat_type_refl incl_refl. Qed.
+
+  Hint Resolve cincl_refl : core.
+
+  Lemma cincl_arr m m' a b a' b':
+    cincl (arr m a b) (arr m' a' b') =
+      [&& m' == m, (if m == input then cincl a' a else cincl a a') & cincl b b'].
+  Proof.
+    rewrite/cincl/=; case: m; case: m' => //; rewrite incl_arr/= -!andbA; f_equal.
+      by apply: compat_type_comm.
+      by case: compat_type => //; rewrite andbF.
+    by case: compat_type => //=; rewrite andbF.
+  Qed.
+
+  Lemma cincl_arrP q m a' b':
+    reflect (exists a b, 
+      [/\ q = arr m a b,
+        (if m == input then cincl a' a else cincl a a') & cincl b b']) 
+    (cincl q (arr m a' b')).
+  Proof.
+    case: q => [b|m' a b].
+      replace (cincl _ _) with false; last by (case: b => >; case: m).
+      by constructor => -[x[y[]]].
+    rewrite cincl_arr.
+    case B: (_ && _); constructor.
+      by move: B => /and3P[/eqP->H1 H2]; do 4 eexists => //.
+    apply/contraFnot/B => -[x[y[[???]]]]; subst.
+    by move=> ->; rewrite eqxx.
+  Qed.
+End cincl.
