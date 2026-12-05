@@ -2113,13 +2113,20 @@ Lemma unify_app pf x1 x2 b1 b2 s1: idempotent s1 ->
     obind (unify pf b1 b2) (unify pf x1 x2 s1).
 Proof. by apply: matching_app. Qed.
 
-Lemma matching_Vd pf f (v: V) t s: v \notin vars_sigma s -> v \notin f -> 
-  v \notin (vars t) -> matching pf f (Tm_V v) t s = Some s.[v <- deref s t].
+Lemma matching_Vd pf f (v: V) t s: v \notin vars_sigma s ->
+  v \notin (vars t) -> 
+  matching pf f (Tm_V v) t s = 
+  if v \in f then 
+    if deref s t is Tm_V v' then
+      if v' \in f then None
+      else Some (deref_sigma v' (Tm_V v) s)
+    else None
+  else Some s.[v <- deref s t].
 Proof.
-  move=> /[dup]; rewrite {1}inE => /norP[vd vc] vs vf vt.
+  move=> /[dup]; rewrite {1}inE => /norP[vd vc] vs vt.
   rewrite/matching.
   rewrite not_in_deref/=; last rewrite fdisjointX1//.
-  rewrite montanari_equation (negbTE vf).
+  rewrite montanari_equation.
   rewrite ifF; last first.
     case: eqP => //; subst.
     move: vc vt.
@@ -2131,9 +2138,30 @@ Proof.
     move: (conj vt vc) => /norP.
     apply: contraNF.
     by move=> /fsubsetP-/(_ _ (vars_tm_deref_sub _ _)); rewrite inE orbC.
-  rewrite montanari_equation/=/deref_sigma; do 2 f_equal.
-  apply/fmapP => k.
-  case: fndP => ks; last by rewrite not_fnd.
-  rewrite ffunE valPE/derefkv in_fnd not_in_deref//= fsetU0 fdisjoint1X.
-  by apply/contra/vc => H; apply/codom_varsP; eexists _,ks.
+  case: ifP => vf; last first.
+    rewrite montanari_equation/=/deref_sigma; do 2 f_equal.
+    apply/fmapP => k.
+    case: fndP => ks; last by rewrite not_fnd.
+    rewrite ffunE valPE/derefkv in_fnd not_in_deref//= fsetU0 fdisjoint1X.
+    by apply/contra/vc => H; apply/codom_varsP; eexists _,ks.
+  case D: deref => //[v'].
+  by case: ifP; rewrite//=montanari_equation.
+Qed.
+
+Lemma matching_Vnd pf froz v t s:
+  v \notin domf s ->
+  matching pf froz (Tm_V v) t s =
+    if Tm_V v == deref s t then Some s
+    else if (v \in vars (deref s t)) then None
+    else if v \in froz then
+      if deref s t is (Tm_V v') then
+        if v' \in froz then None
+        else Some (deref_sigma v' (Tm_V v) s)
+      else None
+    else Some (deref_sigma v (deref s t) s).
+Proof.
+  move=> vs; rewrite /matching not_in_deref; last by rewrite fdisjointX1.
+  rewrite 2!montanari_equation; case: eqP => //VV.
+  (do 2 case: ifP => //=) => vf vst; last by rewrite montanari_equation//.
+  by case: deref => //v'; rewrite montanari_equation.
 Qed.

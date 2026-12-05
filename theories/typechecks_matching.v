@@ -622,7 +622,6 @@ Proof.
     have [{}Hf [???][???]] := Hf _ _ _ _ _ _ _ _ _ _ _ I ff s0f f1h s01 fs0 xth e1f' M Ts0 Tf Tf' Q; subst.
     have/= I':= idempotent_query_head I Q.
     have {}IF : matching true (if mx == input then froz else fset0) a' a s0' = Some s1 by case: eqP IF.
-    have {}IH := typechecks_matching.typechecks_matching I' aa IF Hf.
     have /=[w Hw /and4P[H1w _ _ H4w]] := coversE_typechecks Tf.
     have /=[z Hz /and4P[H1z _ _ H4z]] := coversE_typechecks Tf'.
     have Mff: domf ef # domf ef'.
@@ -652,7 +651,7 @@ Proof.
     case Ta: typechecks Ta => [[ea ta]|]//; case Ta': typechecks Ta' => [[ea' ta']|]//=.
     - do 2 case: ifP => //.
       move=> C1 C2[??][??]; subst th tt ea ea'; split => //.
-      move: IH.
+      have := typechecks_matching.typechecks_matching I' aa IF Hf.
       rewrite compat_type_comm in C2.
       rewrite (typechecks_disjL Dw Ta')/= (disjoint_catfC Mff) (typechecks_disjL Dz Ta)/=.
       move=> /(_ _ _ _ _ erefl erefl).
@@ -670,17 +669,41 @@ Proof.
         have H2: domf (k + ef) # domf x.
           by rewrite domf_cat fdisjointUX !(fdisjointWr H1x)//(fdisjointWl H1k)//.
         by rewrite catfA (disjoint_catfC H2) catfA -2!catfA (disjoint_catfC H1) !catfA.
+      
       admit.
     - case: ifP => //Ca + [??]; subst ea ty.
-      case: a' {IH} IF fa aa s0a e1a' Ta' Dw => //v IF.
+      case: a' IF fa aa s0a e1a' Ta' Dw => //v IF.
       rewrite typechecks_V !fdisjointX1; case: fndP => //.
       move=> vef' vf va vs0 ve1t _ vef [??]; subst tt e2h; split => //.
-      move: IF; rewrite/matching 2!montanari_equation.
-      move=> /=.
-
-
-
-      idtac.
+      have: v \notin vars f'.
+        have /=[x Hx /and4P[H1x _ H2x _]] := coversE_typechecks Tf'.
+        by apply/contra/vef'/fsubsetP.
+      move=> vf'.
+      have vs0': v \notin vars_sigma s0'.
+        have /=-> := query_head_limits I ff Q.
+        by rewrite 2!in_fsetU (negbTE vs0) (negbTE vf) (negbTE vf').
+      have vds0': v \notin domf s0' by move: vs0'; rewrite in_fsetU => /norP[].
+      move: IF; rewrite matching_Vd//.
+      case: ifP => vfroz.
+        case: a af a1h as0 Dz Ta va => //=v'.
+        rewrite !fdisjoint1X !fdisjointX1 in_fset1/=.
+        case: fndP => //=v'ef v'f' v1h' v's0 v'ef' [??] EQ; subst e2t ta.
+        case: fndP => //=v's0'.
+          case X: s0'.[v's0'] => //[vx]; case: ifP => // H [?]; subst s1.
+          admit.
+        case: ifP => // H[?]; subst s1.
+        admit.
+      move=> [?]; subst s1.
+      admit.
+    - admit.
+    - case: a af a1h as0 Dz Ta aa IF => //v.
+      rewrite !fdisjoint1X fdisjointX1/=; case: fndP => //.
+      move=> vef vf' ve1h vs0 vef' _ va'.
+      case: a' fa s0a e1a' Dw Ta' va' => // v'.
+      rewrite !fdisjointX1/= in_fset1; case: fndP => //v'ef' v'f v's0 v'e1t v'ef _ vv.
+      move=> +[??][??]; subst th tt e2h e2t => IF.
+      split => //.
+      case
 Admitted.
 
 .
