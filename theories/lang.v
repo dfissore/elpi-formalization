@@ -3,6 +3,7 @@ From mathcomp Require Import all_ssreflect.
 From elpi.apps Require Import derive derive.std.
 From HB Require Import structures.
 From det Require Import finmap ctx.
+Open Scope fset_scope.
 
 Notation "[subst]" := ltac:(subst).
 Notation "[subst1]" := ltac:(move=> ?;subst).
@@ -13,7 +14,7 @@ Definition mode_to_bool m := match m with input => true | _ => false end.
 Coercion mode_to_bool : mode >-> bool.
 
 Inductive Det := Func | Pred.
-Inductive B := Exp | d of Det.
+Inductive B := Var of nat | Exp | d of Det.
 Inductive S :=  b of B | arr of mode & S & S.
 Notation "x '--i-->' y" := (arr input x y) (at level 3).
 Notation "x '--o-->' y" := (arr output x y) (at level 3).
@@ -23,9 +24,11 @@ Definition o2D (i : 'I_2) : option Det := match val i with 0 => Some Func | 1 =>
 Lemma D2oK : pcancel D2o o2D. Proof. by case. Qed.
 HB.instance Definition _ := Finite.copy Det (pcan_type D2oK).
 
-Definition B2o B : GenTree.tree Det := match B with Exp => GenTree.Node 0 [::] | d D => GenTree.Leaf D end.
-Definition o2B (i :  GenTree.tree Det) : option B := match i with GenTree.Node 0 [::] => Some Exp | GenTree.Leaf x => Some (d x) | _ => None end.
-Lemma B2oK : pcancel B2o o2B. Proof. by case. Qed.
+Definition B2o B : GenTree.tree nat := match B with Exp => GenTree.Node 0 [::] | Var v => GenTree.Leaf v | d D => GenTree.Node (if D == Func then 1 else 2) [::] end.
+Definition o2B (i :  GenTree.tree nat) : option B := 
+  match i with GenTree.Node 0 [::] => Some Exp | GenTree.Node 1 [::] => Some (d Func) | GenTree.Node 2 [::] => Some (d Pred)
+  | GenTree.Leaf x => Some (Var x) | _ => None end.
+Lemma B2oK : pcancel B2o o2B. Proof. by case => []//=[]//. Qed.
 HB.instance Definition _ := Countable.copy B (pcan_type B2oK).
 
 Fixpoint S2o S : GenTree.tree (B) := match S with b x => GenTree.Leaf (x) | arr i x y => GenTree.Node i [:: S2o x; S2o y] end.
@@ -33,7 +36,7 @@ Fixpoint o2S (i :  GenTree.tree (B)) : option S := match i with GenTree.Leaf x =
 Lemma S2oK : pcancel S2o o2S. Proof. by elim=> //= -[] ? -> ? ->. Qed.
 HB.instance Definition _ := Countable.copy S (pcan_type S2oK).
 
-Goal b Exp == b Exp. by []. Qed.
+Check (eqxx _: b Exp == b Exp).
 
 (* Leave the one line code for the extracted code *)
 (*SNIP: base_type*)
@@ -64,6 +67,33 @@ Inductive Tm :=
   | Tm_P of P
   | Tm_V of V     | Tm_App  of Tm & Tm.
 (*ENDSNIP: tm_type*)
+
+Fixpoint S2Tm ty :=
+  match ty with
+  | b Exp => Tm_P (IP 0)
+  | b (d Func) => Tm_P (IP 1)
+  | b (d Pred) => Tm_P (IP 2)
+  | b (Var v) => Tm_V (IV v)
+  | arr m l r => Tm_App (Tm_P (IP (m == input))) (Tm_App (S2Tm l) (S2Tm r))
+  end.
+
+Fixpoint Tm2S t : option S :=
+  match t with
+  | Tm_P (IP x) =>
+    if x <= 2 then
+      Some (b (if x == 0 then Exp else d (if x == 1 then Func else Pred)))
+    else None
+  | Tm_V (IV v) => Some (b (Var v))
+  | Tm_App (Tm_P (IP m)) (Tm_App l r) => 
+    if (m <= 1) && Tm2S l && Tm2S r then
+      let o x := odflt (b Exp) x in
+      Some (arr (if m == 0 then output else input) (o (Tm2S l)) (o(Tm2S r)))
+    else None
+  | _ => None
+  end.
+
+Lemma cancelsty: pcancel S2Tm Tm2S.
+Proof. elim => //=[[||[]]|[] l -> r ->]//=. Qed.
 
 derive Tm.
 HB.instance Definition _ := hasDecEq.Build Tm Tm_eqb_OK.
@@ -174,8 +204,6 @@ Module test.
   Local Goal get_tm_hd    t = inl (IP 1). by []. Qed. 
 End test.
 
-Open Scope fset_scope.
-
 Fixpoint vars_tm t : fvS :=
   match t with
   | Tm_P _ => fset0
@@ -186,7 +214,7 @@ Fixpoint vars_tm t : fvS :=
 Definition vars_atom A : fvS :=
   match A with cut => fset0 | call c => vars_tm c end.
 
-Definition varsU (l: seq fvS) :=
+Definition varsU (C:choiceType) (l: seq {fset C}) :=
   foldr (fun a e => a `|` e) fset0 l.
 
 Definition vars_atoms L := varsU (map vars_atom L).
@@ -572,7 +600,7 @@ Proof. by []. Qed.
 Definition vars_selected (s: seq (Sigma * seq Atom)) : {fset V} :=
   varsU (map vars_sigma (unzip1 s) ++ map vars_atoms (unzip2 s)).
 
-Lemma varsU_cat x y: varsU (x ++ y) = varsU x `|` varsU y.
+Lemma varsU_cat C x y: @varsU C (x ++ y) = varsU x `|` varsU y.
 Proof. by elim: x => [|x xs IH]; rewrite (fset0U,cat_cons)//= IH fsetUA. Qed.
 
 Lemma vars_selected_cons x y:
@@ -596,8 +624,7 @@ End s.
 Fixpoint is_det_sig (sig:S) : bool :=
   match sig with
   | b (d Func) => true
-  | b (d Pred) => false
-  | b Exp => false
+  | b (d Pred | Exp | Var _) => false
   | arr _ _ s => is_det_sig s
   end.
 
@@ -729,4 +756,4 @@ Lemma select_cons u sP q r rs s:
     | Some (_, s1) => (s1, premises r) :: select u sP q rs s
     | None => select u sP q rs s
     end.
-Proof. by []. Qed.
+Proof. by []. Qed.  

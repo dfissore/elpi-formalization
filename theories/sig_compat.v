@@ -1,14 +1,30 @@
 From det Require Import prelude.
 From mathcomp Require Import all_ssreflect.
 From det Require Import lang sig_lattice.
+From det Require Import finmap ctx.
+Open Scope fset_scope.
+
+Definition env := {fmap nat -> S}.
+
+Fixpoint varse t : {fset nat} :=
+  match t with
+  | b (Var v) => [fset v]
+  | b (Exp | d _) => fset0
+  | arr m l r => varse l `|` varse r
+end.
+
+(* Record envP (e:env) := {
+  idempotent : fdisjoint (domf e) (varsU (map varse (codom e)));
+}. *)
 
 Fixpoint compat_type x y :=
   match x, y with
   | b Exp, b Exp => true
   | b (d _), b (d _) => true
+  | b (Var _), b (Var _) => true
   | arr input a xb, arr input a' b' => compat_type a a' && compat_type xb b'
   | arr output a xb, arr output a' b' => compat_type a a' && compat_type xb b'
-  | _, _ => false
+  | b Exp, (d _) => false
   end.
 
 Lemma compat_type_arr m m' t1 t2 t1' t2':
@@ -174,8 +190,6 @@ Section cincl.
   Lemma cincl_refl: reflexive cincl.
   Proof. by rewrite /cincl/reflexive => x; rewrite compat_type_refl incl_refl. Qed.
 
-  Hint Resolve cincl_refl : core.
-
   Lemma cincl_arr m m' a b a' b':
     cincl (arr m a b) (arr m' a' b') =
       [&& m' == m, (if m == input then cincl a' a else cincl a a') & cincl b b'].
@@ -202,3 +216,5 @@ Section cincl.
     by move=> ->; rewrite eqxx.
   Qed.
 End cincl.
+
+Global Hint Resolve cincl_refl : core.

@@ -45,4 +45,5 @@ theories/once.v
 
 
 theories/typechecker1.v
+theories/typechecks_matching.v
 # attic/check_ho.v
