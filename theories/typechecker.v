@@ -4,10 +4,6 @@ From det Require Import tree tree_prop ctx tree_vars tree_varsu unif fresh sig_l
 From elpi.apps Require Import derive derive.std.
 From HB Require Import structures.
 
-Lemma leqABBA a b:
-  a <= b -> b <= a -> a = b.
-Proof. by (do 2 case: maxn_idPl); rewrite// maxnC => ->. Qed.
-
 Lemma cat_eqr (C:choiceType) K (a b: {fmap C -> K}):
   a = b + a -> domf b # domf a -> b = fmap0.
 Proof.

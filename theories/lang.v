@@ -9,12 +9,17 @@ Notation "[subst]" := ltac:(subst).
 Notation "[subst1]" := ltac:(move=> ?;subst).
 Notation "[subst2]" := ltac:(move=> ??;subst).
 
+(* Leave the one line code for the extracted code *)
+(*SNIP: base_type*)
+Inductive P := IP of nat. Inductive V := IV of nat.
+(*ENDSNIP: base_type*)
+
 Inductive mode := input | output.
 Definition mode_to_bool m := match m with input => true | _ => false end.
 Coercion mode_to_bool : mode >-> bool.
 
 Inductive Det := Func | Pred.
-Inductive B := Var of nat | Exp | d of Det.
+Inductive B := Var of V | Exp | d of Det.
 Inductive S :=  b of B | arr of mode & S & S.
 Notation "x '--i-->' y" := (arr input x y) (at level 3).
 Notation "x '--o-->' y" := (arr output x y) (at level 3).
@@ -24,10 +29,10 @@ Definition o2D (i : 'I_2) : option Det := match val i with 0 => Some Func | 1 =>
 Lemma D2oK : pcancel D2o o2D. Proof. by case. Qed.
 HB.instance Definition _ := Finite.copy Det (pcan_type D2oK).
 
-Definition B2o B : GenTree.tree nat := match B with Exp => GenTree.Node 0 [::] | Var v => GenTree.Leaf v | d D => GenTree.Node (if D == Func then 1 else 2) [::] end.
+Definition B2o B : GenTree.tree nat := match B with Exp => GenTree.Node 0 [::] | Var (IV v) => GenTree.Leaf v | d D => GenTree.Node (if D == Func then 1 else 2) [::] end.
 Definition o2B (i :  GenTree.tree nat) : option B := 
   match i with GenTree.Node 0 [::] => Some Exp | GenTree.Node 1 [::] => Some (d Func) | GenTree.Node 2 [::] => Some (d Pred)
-  | GenTree.Leaf x => Some (Var x) | _ => None end.
+  | GenTree.Leaf x => Some (Var (IV x)) | _ => None end.
 Lemma B2oK : pcancel B2o o2B. Proof. by case => []//=[]//. Qed.
 HB.instance Definition _ := Countable.copy B (pcan_type B2oK).
 
@@ -37,11 +42,6 @@ Lemma S2oK : pcancel S2o o2S. Proof. by elim=> //= -[] ? -> ? ->. Qed.
 HB.instance Definition _ := Countable.copy S (pcan_type S2oK).
 
 Check (eqxx _: b Exp == b Exp).
-
-(* Leave the one line code for the extracted code *)
-(*SNIP: base_type*)
-Inductive P := IP of nat. Inductive V := IV of nat.
-(*ENDSNIP: base_type*)
 
 derive P.
 HB.instance Definition _ := hasDecEq.Build P P_eqb_OK.
@@ -73,7 +73,7 @@ Fixpoint S2Tm ty :=
   | b Exp => Tm_P (IP 0)
   | b (d Func) => Tm_P (IP 1)
   | b (d Pred) => Tm_P (IP 2)
-  | b (Var v) => Tm_V (IV v)
+  | b (Var v) => Tm_V v
   | arr m l r => Tm_App (Tm_P (IP (m == input))) (Tm_App (S2Tm l) (S2Tm r))
   end.
 
@@ -83,7 +83,7 @@ Fixpoint Tm2S t : option S :=
     if x <= 2 then
       Some (b (if x == 0 then Exp else d (if x == 1 then Func else Pred)))
     else None
-  | Tm_V (IV v) => Some (b (Var v))
+  | Tm_V v => Some (b (Var v))
   | Tm_App (Tm_P (IP m)) (Tm_App l r) => 
     if (m <= 1) && Tm2S l && Tm2S r then
       let o x := odflt (b Exp) x in

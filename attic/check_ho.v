@@ -1,6 +1,6 @@
 From det Require Import prelude.
 From mathcomp Require Import all_ssreflect.
-From det Require Import tree tree_prop ctx tree_vars unif mut_excl fresh sig_lattice sig_compat typechecker.
+From det Require Import tree tree_prop ctx tree_vars unif mut_excl fresh sig_lattice sig_compat typechecker1 typechecks_matching.
 From elpi.apps Require Import derive derive.std.
 From HB Require Import structures.
 
@@ -863,7 +863,7 @@ Qed. *)
 
 (*SNIP: check_program *)
 Definition check_program pr :=
-   mut_excl u pr && check_rules pr.
+   mut_excl pr && check_rules pr.
 (*ENDSNIP: check_program *)
 
 Definition deref_pair p := map (deref_atom p.1) p.2.
@@ -987,6 +987,10 @@ Proof.
   case: ifP => // CTa[??]; subst => //.
   by rewrite is_det_sig_weak.
 Qed.
+
+Lemma is_func_well_callF sP sV t wc:
+  check_tm sP sV t = (wc, b(d (Func))) -> wc = true.
+Proof. by move=> /is_func_well_call->//. Qed.
 
 (* Lemma call_is_det_deref sP sV s t r1:
   (* check_tm sP fmap0 (deref s t) -> *)
@@ -1485,6 +1489,168 @@ Proof.
     apply/leq_trans/fresh_rules_sub/leq_trans/F1.
     by rewrite !freshUU !leq_max leqnn !orbT.
   - by have ? := is_func_well_call C isT; subst; rewrite /good_call C. *)
-Qed.
+Admitted.
 
 Print Assumptions det_check_bc.
+
+Definition nilA A := prune (success A) A == None.
+
+Fixpoint has_cut A :=
+  match A with
+  | Unexplored cut => true
+  | Unexplored (call _) => false
+  | KO => true
+  | OK => false
+  | And A B0 B => has_cut A || (has_cut_seq B0 && has_cut B)
+  | Or _ _ _ => false
+  end.
+
+Fixpoint det_tree_seq p e (d:Det) L :=
+  match L with
+  | [::] => true
+  | x :: xs => det_tree_seq p e (check_atom p e Func x) xs
+  end.
+
+(** DOC:
+  a tree is deterministic if it calls deterministic atoms. 
+  delicate cases are And and Or subtrees.
+
+  "((A, !, A') ; B) , C" is det if A' and B are deterministic
+  "((A, A') ; B) , !, C" is det if C is deterministic, because any alt from first conjunct dies
+  "((A, A') ; KO) , C" is det
+  "(A ; B)" for any A and B is not det since nothing prevents the execution of B if A fails
+*)
+Fixpoint det_tree p e A : bool :=
+  match A with
+  | Unexplored a => (check_atom p e Func a) == Func
+  | KO | OK => true
+  | And A B0 B =>
+      det_tree p e B && 
+      (nilA A ||
+        (* alternatives are mutually exclusive (only 1 alt can succeed) || B/B0 cuts them *)
+        ((det_tree p e A || (has_cut B && has_cut_seq B0)) && (* has_cut B -> has_cut B0 in a valid tree ++ *)
+        det_tree_seq p e Func B0)) (* if we backtrack in A, B0 must be det *)
+  | Or None _ B => det_tree p e B
+  | Or (Some A) _ B =>
+      det_tree p e A && 
+      if has_cut A then det_tree p e B 
+      else (B == KO) 
+  end.
+
+Definition det_tree_tc p t :=
+  if typechecks_tree p fmap0 fmap0 t [::] is Some e'' then det_tree p e'' t
+  else false.
+
+Lemma has_cut_success {A}:
+  has_cut A -> success A = false.
+Proof.
+  elim_tree A => //=.
+  rewrite success_and.
+  by move=> /orP[/HA->|/andP[+ /HB->]]//; rewrite andbF.
+Qed.
+
+Lemma success_has_cut {A}:
+  success A -> has_cut A = false.
+Proof. by apply/contraTF => /has_cut_success->. Qed.
+
+Lemma det_check_prune_succ {sP A} : 
+  det_tree_tc sP A -> success A -> prune true A = None.
+Proof.
+  rewrite/det_tree_tc; case T: typechecks_tree => //=[e].
+  elim: A T => //=.
+  - move=> A HA s B HB M /andP[nA +]sA.
+    rewrite success_has_cut// => /eqP?; subst.
+    rewrite HA//=.
+    move: M; rewrite/=; case T: typechecks_tree => [ex|]//.
+    rewrite/=mergeable_envx0 => -[<-]; f_equal.
+    by apply/fmapP => k; rewrite mer_catE; case: fndP => //kex; rewrite not_fnd//.
+  - move=> s B /[!success_or_None] H*; rewrite H//.
+    admit.
+  - move=> A HA B0 B HB /[!success_and]. 
+    move=>+ /andP[dB +] /andP[sA sB].
+    (* rewrite sA HB//. success_has_cut//. orbF.
+    rewrite/nilA sA.
+    case: eqP => pA.
+      by rewrite pA//.
+    by move => /andP[? db]; rewrite HA//. *)
+Admitted.
+
+(*SNIPT: det_tree_step *)
+Lemma det_tree_step:
+  forall pr v s1 A r e, check_program pr -> det_tree pr e A -> 
+    step u pr v s1 A = r -> det_tree pr e r.2.
+(*ENDSNIPT: det_tree_step *)
+Proof.
+  (* move=> pr sv s1 A r H + <-; clear r.
+  elim_tree A s1.
+  - case: t => [|c]//=; rewrite !push/=.
+    case bc: bc => //=[fv'[|[s0 r0]rs]]//= H1.
+    apply: det_check_big_or bc => //.
+    by apply: is_det_cder.
+  - rewrite/= => /andP[fA]; rewrite !push/= HA//=.
+    case: ifP => //= cA; last by move=> /eqP->; rewrite !if_same.
+    rewrite !fun_if => /[dup] Hx ->; do 2 case: ifP => //=.
+    by move=> H1; rewrite (step_keep_cut _ H1).
+  - by rewrite /=!push/=; apply/HB.
+  - move=> /=/andP[dB].
+    rewrite step_and/=.
+    set sB:= step _ _ _ _ B.
+    set sA:= step _ _ _ _ A.
+    rewrite (fun_if (det_tree pr)).
+    case SA: success.
+      case : (ifP (is_cb _)) => /=; rewrite {}HB//=.
+        by rewrite det_tree_cutl//no_alt_cutl//= andbT.
+      case n: nilA => // is_cb.
+      case hcB: (has_cut B); case hcsB: (has_cut sB.2) => //=; last by rewrite orbC /= => /andP[-> ->].
+      by rewrite (step_keep_cut hcB) in hcsB.
+    rewrite /= dB /=.
+    case fA: (failed A).
+      by rewrite /nilA /sA failed_step//= SA.
+    case pA: (incomplete A).
+      rewrite/nilA incpl_prune//= => /andP[+ ->]/=.
+      by case/orP=> [/HA->/= | /[dup]/andP[-> ?] ->]; rewrite ?andbT ?orbT ?if_same.
+    by have:= succF_failF_paF SA fA pA. *)
+Admitted.
+
+
+(*SNIPT: det_check_tree *)
+Lemma det_check_tree: 
+  forall v p t, check_program p -> det_tree_tc p t -> 
+    forall r b v', runT u p v fmap0 t r b v' -> r = Zero \/ exists s, r = (One s).
+(*ENDSNIPT: det_check_tree *)
+Proof.
+  move: (@erefl Sigma fmap0).
+  move: {1 3}(fmap0).
+  move=> s + v p t H1 H2 r b v' R.
+  elim_run R H1 H2 => H; subst.
+  - by eauto.
+  - by move: NS; rewrite (det_check_prune_succ H2 sA).
+  - apply: IH => //.
+
+    Search tc_covers typechecks_tree.
+    move: {1}(p).
+    admit.
+  - apply: IH => //.
+    admit.
+Admitted.
+
+Notation runT := (runT u).
+
+Definition runT' p v s t r := 
+  exists b v', runT p v s (Unexplored t) r b v'.
+
+(*SNIPT: is_detT *)
+Definition is_detT p s t := 
+  forall r, runT' p (fresh (vars_atom t `|` vars_sigma s)) s t r -> r = Zero \/ exists s, r = One s.
+(*ENDSNIPT: is_detT *)
+
+(*SNIPT: det_check_callT *)
+Theorem det_check_callT:
+  forall p t e'', check_program p -> is_prop (typechecks p fmap0 t) = Some e'' -> (check_tm p e'' t).2 == b (d Func) -> is_detT p fmap0 (call t).
+(*ENDSNIPT: det_check_callT *)
+Proof.
+  move=> /= p t e'' cp tc td r [b[v' R]].
+  apply/det_check_tree/R => //=.
+    by rewrite tc.
+  by rewrite td.
+Qed.

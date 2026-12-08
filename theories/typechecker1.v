@@ -175,16 +175,6 @@ Proof. by move=> /andP[]. Qed.
 Lemma deref_in (s:Sigma) (v:V) (vs : v \in s): idempotent s -> deref s s.[vs] = s.[vs].
 Proof. by move=> A; have:= deref2 (Tm_V v) A; rewrite/=in_fnd. Qed.
 
-Definition env := {fmap V -> S}.
-
-Definition is_env (x : env) := unit.
-Lemma is_env_inhab : forall x, is_env x. Proof. exact (fun x => tt). Qed.
-Definition env_eqb (x y : env) := x == y.
-Lemma env_eqb_correct : forall x, eqb_correct_on env_eqb x. Proof. by move=>??/eqP. Qed.
-Lemma env_eqb_refl : forall x, eqb_refl_on env_eqb x. Proof. by move=>?; exact: eqxx. Qed.
-Elpi derive.eqbOK.register_axiomx env is_env is_env_inhab env_eqb env_eqb_correct env_eqb_refl.
-HB.instance Definition _ : hasDecEq env := Equality.copy env _.
-
 Section all_weak.
 
   Definition all_weak (e: env) :=
@@ -250,29 +240,32 @@ Section all_weak.
 End all_weak.
 
 Hint Resolve all_weak0 : core.
+About unifyty.
 
-Lemma cincl_is_det_sig a b: cincl a b ->  is_det_sig b ->  is_det_sig a.
-Proof.
-  elim: a b => //=[|m f Hf a Ha]//=.
-    by move=> [|[]]//=[[|[]]|[]]//=.
-  case: m => -[|[]]//f' a'; rewrite cincl_arr/= => /andP[] _ /Ha; auto.
-Qed.
+Axiom maxe : env -> V.
 
-Fixpoint typechecks (sP : sigT) (sV : env) (tm : Tm) : option (env * S) :=
-let map_sV := omap (pair sV) in
+(* HYP: n > all_vars in e *)
+Fixpoint typechecks (sP : sigT) (e : env) (em: {fmap V -> mode}) (tm : Tm) (exp: S): option env :=
 match tm with
-| Tm_V v => map_sV sV.[?v]
-| Tm_P p => map_sV sP.[?p]
+| Tm_V v => if e.[?v] is Some s then unif_ty s exp e else Some (deref_env v exp e)
+| Tm_P p => if sP.[?p] is Some s then unif_ty s exp e else None
 | Tm_App h bo =>
-  match typechecks sP sV h with
+  match derefty e exp with
+  | Var v => 
+    let exp := (arr n n.+1) in
+    let e := deref_env v exp e in
+
+
+  | arr m l r =>
+  match typechecks sP e h exp with
   | None => None
-  | Some (sV, (arr m l r)) =>
-      match typechecks sP sV bo with
+  | Some (e, (arr m l r)) =>
+      match typechecks sP e bo with
       | None => 
-        if bo is Tm_V v then Some (sV.[v <- weak l], r)
+        if bo is Tm_V v then Some (e.[v <- weak l], r)
         else None
-      | Some (sV, tyb) => 
-        if compat_type tyb l then Some (sV, r)
+      | Some (e, tyb) => 
+        if unif_ty l tyb e then Some (e, r)
         else None
       end
   | _ => None

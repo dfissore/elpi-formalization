@@ -28,7 +28,7 @@ Definition minB is_min s1 s2 : B :=
   match s1, s2 with
   | Exp, Exp => Exp
   | d D1, d D2 => d (minDF is_min D1 D2)
-  | Var v1, Var v2 => is_min_switch is_min (v1 <= v2) s1 s2
+  | Var (IV v1), Var (IV v2) => is_min_switch is_min (v1 <= v2) s1 s2
   | d D1, (Var _ | Exp) => is_min_switch is_min (D1 == Func) s1 s2
   | (Exp | Var _), d D1 => is_min_switch is_min (D1 == Func) s2 s1
   | Var _, Exp => if is_min then s1 else s2
@@ -38,12 +38,12 @@ Definition minB is_min s1 s2 : B :=
 Definition minBP : is_lattice minB.
 Proof.
   split.
-  - move=> b[n||f]//[n'||f']//=.
+  - move=> b[[n]||f]//[[n']||f']//=.
       rewrite/is_min_switch; do 2 case: (ifP (leq _ _)) => //.
         by move=> H1 H2; rewrite (leqABBA H1 H2).
       by move=> /negbT+/negbT; rewrite -!ltnNge => H1 H2; move: (ltn_trans H1 H2); rewrite ltnn.
     by rewrite minD.(C).
-  - move=> [] [n||[]]/= [n'||[]] [n''||[]]//=; case: leqP => //= H.
+  - move=> [] [[n]||[]]/= [[n']||[]] [[n'']||[]]//=; case: leqP => //= H.
     - case: leqP => /=H1; last (by rewrite H); by rewrite (leq_trans H1 H).
     - case: leqP => /= H1; first by rewrite (ltnW (leq_ltn_trans H1 H))//=H1.
       by case: leqP => /=H2; rewrite leqNgt (H,H1)/=.
@@ -51,12 +51,12 @@ Proof.
       by rewrite leqNgt (leq_ltn_trans H H1)/= leqNgt H1.
     - case: leqP => /=H1; first by rewrite leqNgt H.
       by rewrite leqNgt (ltn_trans H H1).
-  - move=> [n||d]//=b; first by rewrite leqnn/=if_same.
+  - move=> [[n]||d]//=b; first by rewrite leqnn/=if_same.
     by rewrite minD.(R).
-  - move=> [n||[]][n'||[]]//=.
+  - move=> [[n]||[]][[n']||[]]//=.
       by case: leqP => //=nn; rewrite (nn,leqnn).
     by case: leqP => //=nn; rewrite (leqnn,leqNgt)//=nn.
-  - move=> [n||[]][n'||[]]//=; only 2-3: by rewrite leqnn.
+  - move=> [[n]||[]][[n']||[]]//=; only 2-3: by rewrite leqnn.
     by case: leqP => //=nn; rewrite (leqnn,leqNgt)//=nn.
 Qed.
 
@@ -172,14 +172,14 @@ Proof. rewrite/incl/=; case: A => //=[[]|]//[]//. [[|]|]//. [[|[]]|[]]//. Qed. *
 
 Lemma min_weak_aux b a: minF b a (weak_aux b a) = a.
 Proof.
-  elim: a b => [[n||f]|[] l Hl r Hr] bl//=; f_equal => //.
+  elim: a b => [[[n]||f]|[] l Hl r Hr] bl//=; f_equal => //.
     by rewrite leqnn/= if_same.
   by case: bl => //=; case: f.
 Qed.
 
 Lemma min_strong_aux b a: minF b a (weak_aux (~~b) a) = (weak_aux (~~b) a).
 Proof.
-  elim: a b => [[n||f]|[] l Hl r Hr] bl//=; f_equal => //.
+  elim: a b => [[[n]||f]|[] l Hl r Hr] bl//=; f_equal => //.
     by rewrite leqnn/= if_same.
   by case: bl => //=; case: f.
 Qed.
