@@ -36,90 +36,68 @@ Proof. by elim: x y => [[|[]][[|[]]|[]]//|] [] f Hf a Ha [[|[]]|[] f1 a1]//=; f_
 Lemma compat_type_comm1 x y: compat_type x y -> compat_type y x.
 Proof. by rewrite compat_type_comm. Qed.
 
-Lemma compat_type_weakL x y: 
-  (compat_type (weak x) y = compat_type x y)
-with compat_type_strongL x y: 
-  (compat_type (strong x) y = compat_type x y).
+Lemma compat_type_WS x y: 
+  (compat_type (weak x) y = compat_type x y) *
+  (compat_type y (weak x) = compat_type y x) *
+  (compat_type (strong x) y = compat_type x y) *
+  (compat_type y (strong x) = compat_type y x).
 Proof.
-  by case: x => [[|[]]|[] f a]/=; case: y => [[|[]]|[] f1 a1]//=; f_equal; auto.
-  by case: x => [[|[]]|[] f a]/=; case: y => [[|[]]|[] f1 a1]//=; f_equal; auto.
-Qed.
-
-Lemma compat_type_weak x y: 
-  (compat_type (weak x) y = compat_type x y) * (compat_type y (weak x) = compat_type y x).
-Proof. rewrite (compat_type_comm _ (weak _)) (compat_type_comm y) compat_type_weakL//. Qed.
-
-Lemma compat_type_min A B C D:
-  compat_type A B -> compat_type B C -> compat_type C D -> compat_type (min A C) (min B D)
-with compat_type_max A B C D:
-  compat_type A B -> compat_type B C -> compat_type C D -> compat_type (max A C) (max B D).
-Proof.
-  all: rewrite/max/min in compat_type_min compat_type_max *.
-  - by case Z: B => [[|[]]|[] f a]; case Y: C => [[|[]]|[] f1 a1]//=;
-    case W: A => [[|[]]|[] f2 a2]; case K: D => [[|[]]|[] f3 a3] //=;
-    move=> /andP[H1 H2] /andP[H3 H4] /andP[H5 H6]; apply/andP; auto.
-  - by case Z: B => [[|[]]|[] f a]; case Y: C => [[|[]]|[] f1 a1]//=;
-    case W: A => [[|[]]|[] f2 a2]; case K: D => [[|[]]|[] f3 a3] //=;
-    move=> /andP[H1 H2] /andP[H3 H4] /andP[H5 H6]; apply/andP; auto.
+  suffices H b: compat_type (weak_aux b x) y = compat_type x y.
+    by rewrite !H !(compat_type_comm y) !H.
+  by elim: x y b => [[]//|[]f Hf a Ha]/=[//|[]//f' a'] b; f_equal.
 Qed.
 
 Hint Resolve compat_type_refl : core.
 
-Lemma compat_type_minR A B: compat_type A B -> compat_type A (min A B).
-Proof. rewrite -{2}(@min_refl A); apply: compat_type_min => //. Qed.
-
-Lemma compat_type_minL A B: compat_type A B -> compat_type (min A B) A.
-Proof. rewrite (compat_type_comm _ A); apply compat_type_minR. Qed.
-
-Lemma compat_type_maxR A B: compat_type A B -> compat_type A (max A B).
-Proof. rewrite -{2}(@max_refl A); apply: compat_type_max => //. Qed.
-
-Lemma compat_type_maxL A B: compat_type A B -> compat_type (max A B) A.
-Proof. rewrite (compat_type_comm _ A); apply compat_type_maxR. Qed.
-
-Lemma incl_weak2 s t : incl s t -> incl (weak s) (weak t)
-with not_incl_strong s t : not_incl s t -> not_incl (strong s) (strong t).
+Lemma compat_type_min_max A B: 
+  compat_type A B -> 
+    (compat_type A (min A B)) *
+    (compat_type A (max A B)) *
+    (compat_type (min A B) A) *
+    (compat_type (max A B) A).
 Proof.
-  case: s => [[|[]]|[] f1 a1]; case: t => [[|[]]|[] f2 a2]//=; 
-  rewrite?pred_is_max//?incl_arr/=.
-  (*IMPOSSIBLE*)
-Abort.
-
-Lemma comp_weak s t : compat_type s t -> (weak s) = (weak t)
-with comp_strong s t : compat_type s t -> (strong s) = (strong t).
-Proof.
-  by case: s => [[|[]]|[] f1 a1]; case: t => [[|[]]|[] f2 a2]//= => /andP[+/comp_weak ->];
-    [move=> /comp_strong|move=> /comp_weak] => ->.
-  by case: s => [[|[]]|[] f1 a1]; case: t => [[|[]]|[] f2 a2]//= => /andP[+/comp_strong ->];
-    [move=> /comp_weak|move=> /comp_strong] => ->.
+  move=> ab.
+  suffices H b: compat_type A (minF b A B) by rewrite !(compat_type_comm _ A) !H.
+  by elim: A B b ab => [[|d]//|[] f Hf a Ha]/=[[|d']|[]f' a'][]//= /andP[/Hf ->/Ha->].
 Qed.
 
-Lemma compat_type_incl_weak  {A B}: compat_type A B -> incl A (weak B)
-with compat_type_incl_strong {A B}: compat_type B A -> max B  (strong A) == B.
+Lemma compat_type_WSE s t:
+  compat_type s t -> (weak s = weak t) * (strong s = strong t).
 Proof.
-  all: rewrite/incl/min/max in compat_type_incl_weak compat_type_incl_strong *.
-  - case: A => /=[[|[]]|[]s1 s2]//;
-    case: B => /=[[|[]]|[]s3 s4]// => /andP[C1 C2]; apply/eqP; f_equal; apply/eqP => /=; auto.
-  - case: A => /=[[|[]]|[]s1 s2]//;
-    case: B => /=[[|[]]|[]s3 s4]// => /andP[C1 C2]; apply/eqP; f_equal; apply/eqP; auto.
+  move=> C.
+  suffices H b: weak_aux b s = weak_aux b t by rewrite !H.
+  by elim: s t b C => [[|d]//|[] f Hf a Ha]/=[[|d']|[]f' a'][]//= /andP[/Hf ->/Ha->].
 Qed.
 
-Lemma compat_type_weak_eq  {A B}: compat_type A B -> weak A = (weak B)
-with compat_type_strong_eq {A B}: compat_type A B -> strong A = strong B.
+Lemma compat_type_min_max_WS  {x y}: 
+  compat_type x y -> 
+    (max y (strong x) = y) * (max (strong x) y = y) *
+    (min y (weak x) = y) * (min (weak x) y = y) *
+    (max y (weak x) = weak x) * (max (weak x) y = weak x) *
+    (min y (strong x) = strong x) * (min (strong x) y = strong x).
 Proof.
-  all: rewrite/incl/min/max in compat_type_weak_eq compat_type_strong_eq *.
-  - case: A => /=[[|[]]|[]s1 s2]//;
-    case: B => /=[[|[]]|[]s3 s4]// => /andP[C1 C2]; f_equal => /=; auto.
-  - case: A => /=[[|[]]|[]s1 s2]//;
-    case: B => /=[[|[]]|[]s3 s4]// => /andP[C1 C2]; f_equal => /=; auto.
+  move=> ab.
+  suffices H b: (minF b (weak_aux b x) y = y) * (minF b (weak_aux (~~b) x) y = weak_aux (~~b) x) .
+    by rewrite !(minP.(C) _ y) !H.
+  by elim: x y b ab => [[|d]//|[] f Hf a Ha]/=[[|d']|[]f' a'][]//= /andP[/Hf{}Hf /Ha{}Ha];
+  rewrite !Hf !Ha//.
 Qed.
 
-Lemma min_weak_compat t1 t2: compat_type t1 t2 -> min (weak t1) t2 = t2
-with max_string_compat t1 t2: compat_type t1 t2 -> max (strong t1) t2 = t2.
+Lemma compat_type_wm x y:
+  compat_type x y -> 
+    (weak (min x y) = weak x) * (strong (min x y) = strong x) *
+    (weak (max x y) = weak x) * (strong (max x y) = strong x).
 Proof.
-  all: rewrite/min/max in min_weak_compat max_string_compat *.
-  all: case: t1 => [[|[]]|[] tl1 tr1]; case: t2 => [[|[]]|[] tl2 tr2]//=;
-    move=> /andP[C1 C2]; f_equal; auto.
+  move=> xy.
+  suffices H b1 b2: weak_aux b1 (minF b2 x y) = weak_aux b1 x by rewrite !H.
+  by elim: x y xy b1 b2 => [[|d]|[] f Hf a Ha] [[|d']|[]f' a']//=/andP[H1 H2] b1 b2; rewrite !Hf// !Ha//.
+Qed.
+
+Lemma compat_type_wm1 x y:
+  compat_type x y -> min x y = weak x -> (weak x = x) * (weak y = y).
+Proof.
+  move: true; elim: x y => [[|[]]|[] f Hf a Ha][[|[]]|[]f' a'][]//=/andP[H1 H2][H3 H4];
+  by have{}Hf:= Hf _ _ H1 H3; have{}Ha := Ha _ _ H2 H4; rewrite !Hf !Ha//.
 Qed.
 
 Global Hint Resolve compat_type_refl : core.
@@ -139,14 +117,14 @@ Proof.
   by move=> ->; rewrite eqxx.
 Qed.
 
-Section cincl.
+(* Section cincl.
   Definition cincl s1 s2 := compat_type s1 s2 && incl s1 s2.
 
   Lemma cincl_weakr t1 t2: cincl t1 t2 -> cincl t1 (weak t2).
-  Proof. by rewrite/cincl => /andP[C1 I1]; rewrite compat_type_weak incl_weakr//C1. Qed.
+  Proof. by rewrite/cincl => /andP[C1 I1]; rewrite compat_type_WS incl_weakr//C1. Qed.
 
   Lemma cincl_weakrR t1 t2: compat_type t1 t2 -> cincl t1 (weak t2).
-  Proof. by rewrite/cincl => C1; rewrite compat_type_weak C1 compat_type_incl_weak//. Qed.
+  Proof. by rewrite/cincl => C1; rewrite compat_type_WS C1 compat_type_incl_weak//. Qed.
 
   Lemma cincl_weakeq t1 t2: cincl t1 t2 -> (weak t1) = (weak t2).
   Proof. by move=> /andP[/compat_type_weak_eq]. Qed.
@@ -201,4 +179,4 @@ Section cincl.
     apply/contraFnot/B => -[x[y[[???]]]]; subst.
     by move=> ->; rewrite eqxx.
   Qed.
-End cincl.
+End cincl. *)

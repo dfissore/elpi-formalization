@@ -2,180 +2,141 @@ From det Require Import prelude.
 From mathcomp Require Import all_ssreflect.
 From det Require Import lang.
 
-  Definition maxD d1 d2 :=
-  match d1 with
-  | Pred => Pred
-  | _ => d2
-  end.
+Lemma leqABBA a b:
+  a <= b -> b <= a -> a = b.
+Proof. by (do 2 case: maxn_idPl); rewrite// maxnC => ->. Qed.
 
-Definition minD d1 d2 :=
-  match d1 with
-  | Func => Func
-  | Pred => d2
-  end.
+Record is_lattice T (f : bool -> T -> T -> T):=
+  mk_lattice {
+    C : forall b, commutative (f b);
+    A : forall b, associative (f b);
+    R x : forall b, f b x x = x;
+    Ab1 x y: f true x (f false x y) = x;
+    Ab2 x y: f false x (f true x y) = x;
+  }.
 
-Lemma maxD_refl {r}: maxD r r = r.
-Proof. case: r => //. Qed.
+Definition is_min_switch T is_min c (s1 s2 : T) :=
+  if c then if is_min then s1 else s2 else if is_min then s2 else s1 .
 
-Lemma maxD_comm {l r}: maxD l r = maxD r l.
-Proof. case: l; case: r => //. Qed.
+Definition minDF b d1 d2 :=
+  is_min_switch b (d1 == Func) d1 d2.
 
-Lemma minD_refl {r}: minD r r = r.
-Proof. case: r => //. Qed.
+Definition minD : is_lattice minDF.
+Proof. split; move=> [][]//[]//. Qed.
 
-Lemma minD_comm {l r}: minD l r = minD r l.
-Proof. case: l; case: r => //. Qed.
-
-Lemma maxD_assoc {x y z}: maxD x (maxD y z) = maxD (maxD x y) z.
-Proof. case: x => //=; case: y => //=; case: z => //. Qed.
-
-Lemma minD_assoc {x y z}: minD x (minD y z) = minD (minD x y) z.
-Proof. case: x => //=; case: y => //=; case: z => //. Qed.
-
-Definition negD x := match x with Pred => Func | Func => Pred end.  
-
-Fixpoint min_aux minD maxD s1 s2 : S :=
-  let is_min : bool := minD Pred Func == Func in
+Definition minB is_min s1 s2 : B :=
   match s1, s2 with
-  | b Exp, b Exp => b Exp
-  | b(d D1), b(d D2) => b (d (minD D1 D2))
-  | arr input l1 r1, arr input l2 r2 => arr input (min_aux maxD minD l1 l2) (min_aux minD maxD r1 r2)
-  | arr output l1 r1, arr output l2 r2 => arr output (min_aux minD maxD l1 l2) (min_aux minD maxD r1 r2)
-
-  | b (d X), arr _ _ _ | b (d X), b Exp => 
-      if is_min then if X == Func then s1 else s2 else if X == Pred then s1 else s2
-  | arr _ _ _, b (d X) | b Exp, b (d X) => 
-      if is_min then if X == Pred then s1 else s2 else if X == Func then s1 else s2
-
-  | b Exp, arr _ _ _ | arr output _ _, arr input _ _ =>  if is_min then s1 else s2
-  | arr _ _ _, b Exp | arr input _ _, arr output _ _ => if ~~is_min then s1 else s2
+  | Exp, Exp => Exp
+  | d D1, d D2 => d (minDF is_min D1 D2)
+  | d D1, Exp => is_min_switch is_min (D1 == Func) s1 s2
+  | Exp, d D1 => is_min_switch is_min (D1 == Func) s2 s1
   end.
 
-Definition min := min_aux minD maxD.
-Definition max := min_aux maxD minD.
-
-Lemma min_refl {A}: min A A = A
-with max_refl {A}: max A A = A.
+Definition minBP : is_lattice minB.
 Proof.
-  all: rewrite/min/max in min_refl max_refl *.
-  - by case d1: A => [[|[]]|[] bl br] //=; congr (arr _ _ _).
-  - by case d1: A => [[|[]]|[] bl br] //=; congr (arr _ _ _).
+  split.
+  - move=> b[|f]//[|f']//=.
+    by rewrite minD.(C).
+  - by move=> [] [|[]]/= [|[]] [|[]]//=; case: leqP => //= H.
+  - by move=> [|d]//=b; rewrite minD.(R).
+  - by move=> [|[]][|[]]//=.
+  - move=> [|[]][|[]]//=.
 Qed.
 
-Lemma min_comm {A B}: min A B = min B A
-with max_comm {A B}: max A B = max B A.
-Proof.
-  all: rewrite/min/max in min_comm max_comm *.
-  - by case d1: A => [[|[]]|[] bl br]; case d2: B => [[|[]]|[] cl cr] //=; congr(arr _ _ _).
-  - by case d1: A => [[|[]]|[] bl br]; case d2: B => [[|[]]|[] cl cr] //=; congr(arr _ _ _).
+Fixpoint minF is_min s1 s2 : S :=
+  match s1, s2 with
+  | b s1, b s2 => b (minB is_min s1 s2)
+  | arr input l1 r1, arr input l2 r2 => arr input (minF (~~is_min) l1 l2) (minF is_min r1 r2)
+  | arr output l1 r1, arr output l2 r2 => arr output (minF is_min l1 l2) (minF is_min r1 r2)
+
+  | arr _ _ _, b _ => is_min_switch is_min true s2 s1
+  | b _, arr _ _ _ => is_min_switch is_min true s1 s2
+
+  | arr output _ _, arr input _ _ =>  if is_min then s1 else s2
+  | arr input _ _, arr output _ _ => if ~~is_min then s1 else s2
+  end.
+
+Lemma minFR l b: minF b l l = l.
+  by elim: l b => //=[b|[] l Hl r Hr] []//; f_equal; rewrite// minBP.(R).
 Qed.
 
-Lemma min_assoc {A B C}: min A (min B C) = min (min A B) C
-with max_assoc {A B C}: max A (max B C) = max (max A B) C.
+Lemma minFAb b x y:
+  minF b x (minF (~~b) x y) = x.
 Proof.
-  all: rewrite/max/min in min_assoc max_assoc *.
-  - case d1: A => [[|[]]|[] bl br]; case d2: B => [[|[]]|[] cl cr];
-    case d3: C => [[|[]]|[] dl dr]//=; f_equal; auto.
-  - case d1: A => [[|[]]|[] bl br]; case d2: B => [[|[]]|[] cl cr];
-    case d3: C => [[|[]]|[] dl dr]//=; f_equal; auto.
+  elim: x y b => [b|m l Hl r Hr] s bl/=.
+    case: s => //=[b'|m l' r'].
+      by case: bl => //; rewrite (minBP.(Ab2),minBP.(Ab1)).
+    by case: bl => //=; rewrite // minBP.(R).
+  case: m => //=; case: s => //=[b'|m l' r'].
+    by case: bl => //=; f_equal; rewrite minFR.
+    by case: m => //=; case: bl => //=; f_equal; rewrite//minFR.
+    by case: bl => //=; f_equal; rewrite minFR.
+  by case: m => //; case: bl => //=; f_equal; rewrite// minFR.
 Qed.
 
-Lemma min_assorb {A B}: min A (max A B) = A
-with max_assorb {A B}: max A (min A B) = A.
+Lemma minP : is_lattice minF.
 Proof.
-  all: rewrite/max/min in min_assorb max_assorb *.
-  - case d1: A => [[|[]]|[] bl br]; case d2: B => [[|[]]|[] cl cr]//=; f_equal; auto; try by [apply min_refl | apply: max_refl].
-  - case d1: A => [[|[]]|[] bl br]; case d2: B => [[|[]]|[] cl cr]//=; f_equal; auto; try by [apply min_refl | apply: max_refl].
+  split.
+  - by move=> b l; elim: l b => [b|[] l Hl r Hr][]// [b1|[] l1 r1]//=; f_equal; rewrite// minBP.(C).
+  - by move=> b l; elim: l b => [b|[] l Hl r Hr][]// [b1|[] l1 r1]// [b2|[] l2 r2]//=; f_equal; rewrite //minBP.(A).
+  - by apply: minFR.
+  - by move=> x y; move: (minFAb true) => ->. 
+  - by move=> x y; move: (minFAb false) => ->. 
 Qed.
+
+Notation min := (minF true).
+Notation max := (minF false).
 
 Definition incl A B := (min A B == A).
-Definition not_incl A B := max A B == A.
 
 Lemma incl_refl {r}: incl r r.
-Proof. rewrite/incl min_refl//. Qed.
+Proof. by rewrite/incl minP.(R). Qed.
 
-Lemma incl_trans {A B C}: incl A B -> incl B C -> incl A C.
+Lemma incl_trans {x y z}: incl x y -> incl y z -> incl x z.
 Proof.
   rewrite/incl.
   move=> /eqP<-/eqP<-.
-  rewrite -!min_assoc min_refl//.
+  by rewrite -!minP.(A) minP.(R).
 Qed.
 
 Lemma min_incl {S1 S2 S3}: min S1 S2 = S3 -> (incl S3 S1).
-Proof. move=> <-; rewrite /incl min_comm min_assoc min_refl//. Qed.
+Proof. move=> <-; rewrite /incl minP.(C) minP.(A) minP.(R)//. Qed.
 
 Lemma incl_min {S1 S2}: (incl S1 S2) -> min S1 S2 = S1.
 Proof. rewrite/incl => /eqP//. Qed.
 
-Lemma not_incl_incl {A B}: not_incl A B = incl B A.
-Proof. 
-  rewrite/not_incl/incl; do 2 case:eqP => //=.
-    move=> + H; rewrite-H.
-    rewrite max_comm min_assorb//.
-  move=> <-; rewrite min_comm max_assorb//.
-Qed.
-
-Lemma max2_incl {A B C D}:
-  max A B = C -> not_incl D A -> not_incl D B -> not_incl D C.
-Proof.
-  rewrite/not_incl.
-  move=> <- /eqP <- /eqP<-.
-  rewrite -2!max_assoc (@max_comm B) -max_assoc max_refl.
-  rewrite (@max_assoc A) max_refl -max_assoc//.
-Qed.
-
-Lemma min2_incl {A B C D}:
-  min A B = C -> incl D A -> incl D B -> incl D C.
+Lemma min2_incl x y z w:
+  min x y = z -> incl w x -> incl w y -> incl w z.
 Proof.
   rewrite/incl.
   move=> <- /eqP <- /eqP<-.
-  rewrite -2!min_assoc (@min_comm B) -min_assoc min_refl.
-  rewrite (@min_assoc A) min_refl -min_assoc//.
+  by rewrite -2!minP.(A) (minP.(C) _ y) -minP.(A) minP.(R) (minP.(A) _ x) minP.(R) minP.(A).
 Qed.
 
-Lemma max2_incl1 {A B C D}:
-  max A B = C -> not_incl A D -> not_incl B D -> not_incl C D.
-Proof.
-  rewrite/not_incl.
-  move=> <- /eqP <- /eqP<-.
-  rewrite -!max_assoc max_refl//.
-Qed.
-
-Lemma min2_incl1 {A B C D}:
-  min A B = C -> incl A D -> incl B D -> incl C D.
+Lemma min2_incl1 x B C D:
+  min x B = C -> incl x D -> incl B D -> incl C D.
 Proof.
   rewrite/incl.
   move=> <- /eqP <- /eqP<-.
-  rewrite -!min_assoc min_refl//.
+  rewrite -!minP.(A) minP.(R)//.
 Qed.
 
-Lemma incl_inv {A B}: incl A B -> A = B \/ (incl B A) = false.
+Lemma incl_inv {x B}: incl x B -> x = B \/ (incl B x) = false.
 Proof.
   rewrite/incl => /eqP<-.
-  rewrite (@min_comm B) -min_assoc min_refl.
+  rewrite (@minP.(C) _ B) -minP.(A) minP.(R).
   case:eqP; auto.
 Qed.
 
-Lemma not_incl_inv {A B}: not_incl A B -> A = B \/  (not_incl B A) = false.
-Proof.
-  rewrite/not_incl => /eqP<-.
-  rewrite (@max_comm B) -max_assoc max_refl.
-  case:eqP; auto.
-Qed.
-
-Fixpoint strong s :=
+Fixpoint weak_aux iw s :=
   match s with
-  | b Exp => b Exp
-  | b(d _) => b(d Func)
-  | arr m l r => arr m (if m == input then weak l else strong l) (strong r)
-  end
-with weak s :=
-  match s with
-  | b Exp => b Exp
-  | b(d _) => b(d Pred) 
-  | arr m l r => arr m (if m == input then strong l else weak l) (weak r)
-  end.
+  | b Exp => s
+  | b (d _) => b(d(if iw then Pred else Func))
+  | arr m l r => arr m (weak_aux (if m == input then ~~iw else iw) l) (weak_aux iw r)
+end.
 
+Notation weak := (weak_aux true).
+Notation strong := (weak_aux false).
 Section test.
   Definition SMap := 
     (arr input (arr input (b Exp) (arr output (b Exp) (b(d Func)))) (arr input (b Exp) (arr output (b Exp) (b(d Func))))).
@@ -186,62 +147,37 @@ Section test.
   Goal (weak SMap) == WMap. Proof. move=> //=. Qed.
 End test.
 
-Lemma min_strong {A}: min A (strong A) = (strong A)
-with max_weak {A}: max A (weak A) = (weak A).
-Proof.
-  all: rewrite/min/max in min_strong max_weak *.
-  - case: A => /=[[|[]]|[]s1 s2]//; rewrite ?min_strong ?max_weak//=.
-  - case: A => /=[[|[]]|[]s1 s2]//; rewrite ?min_strong ?max_weak//=.
-Qed.
+(* Lemma func_is_min {A}: incl (b (d Func)) A.
+Proof. rewrite/incl/=; case: A => //=[[]]//=. Qed. *)
 
-Lemma min_weak {A}: min A (weak A) = A
-with max_strong {A}: max A (strong A) = A.
-Proof.
-  all: rewrite/min/max in min_weak max_strong *.
-  - case: A => /=[[|[]]|[]s1 s2]//; rewrite /=?min_weak ?max_strong//=.
-  - case: A => /=[[|[]]|[]s1 s2]//; rewrite /=?min_weak ?max_strong//=.
-Qed.
+(* Lemma pred_is_max {A}: incl A (b (d Pred)).
+Proof. rewrite/incl/=; case: A => //=[[]|]//[]//. [[|]|]//. [[|[]]|[]]//. Qed. *)
 
-Lemma func_is_min {A}: incl (b (d Func)) A.
-Proof. rewrite/incl/=; case: A => //=[[]]//. Qed.
+Lemma min_weak_aux b a: minF b a (weak_aux b a) = a.
+Proof. by elim: a b => [[|[]]|[] l Hl r Hr] []//=; f_equal => //. Qed.
 
-Lemma pred_is_max {A}: incl A (b (d Pred)).
-Proof. rewrite/incl/=; case: A => //=[[|[]]|[]]//. Qed.
+Lemma min_strong_aux b a: minF b a (weak_aux (~~b) a) = (weak_aux (~~b) a).
+Proof. by elim: a b => [[|[]]|[] l Hl r Hr] []//=; f_equal => //. Qed.
+
+Lemma min_weak a: min a (weak a) = a. by apply: min_weak_aux. Qed.
+Lemma min_strong a: min a (strong a) = strong a. apply: (min_strong_aux true). Qed.
 
 Lemma weak_incl {A}: incl A (weak A).
 Proof. apply/eqP; apply: min_weak. Qed.
 
-Lemma max_predR {A}: max A (b (d Pred)) = (b (d Pred)).
-Proof. rewrite max_comm/max/=; case: A => [[]|]//. Qed.
-
-Lemma max_predL {A}: max (b (d Pred)) A = (b (d Pred)).
-Proof. case: A => [[|[]]|[]]//. Qed.
-
-Lemma max_funcR {A}: max A (b (d Func)) = A.
-Proof. rewrite max_comm/max/=; case: A => [[]|]//. Qed.
-
-Lemma max_funcL {A}: max (b (d Func)) A = A.
-Proof. case: A => [[|[]]|[]]//. Qed.
-
-Lemma min_funcR {A}: min A (b (d Func)) = (b (d Func)).
-Proof. rewrite min_comm/min/=; case: A => [[]|]//. Qed.
-
-Lemma min_funcL {A}: min (b (d Func)) A = (b (d Func)).
-Proof. case: A => [[|[]]|[]]//. Qed.
-
 Lemma strong_incl {A}: incl (strong A) A.
-Proof. apply: min_incl min_strong. Qed.
+Proof. apply/eqP; rewrite minP.(C); apply: min_strong. Qed.
 
 Lemma weak2 {A}: weak (weak A) = weak A
 with strong2 {A}: strong (strong A) = strong A.
 Proof. all: case: A => -[]//=??; rewrite?weak2?strong2//. Qed.
 
-Lemma weak_strong {A B}: weak A = weak B -> strong A = strong B
+(* Lemma weak_strong {A B}: weak A = weak B -> strong A = strong B
 with strong_weak {A B}: strong A = strong B -> weak A = weak B.
 Proof.
   - case: A => [[|[]]|[] l1 r1]; case: B => [[]|[]l2 r2]//= [H1 H2]; f_equal; auto.
   - case: A => [[|[]]|[] l1 r1]; case: B => [[]|[]l2 r2]//= [H1 H2]; f_equal; auto.
-Qed.
+Qed. *)
 
 Lemma min_arr s t s' t' m : min (arr m s' t') (arr m s t)  = arr m (if m == input then max s' s else min s' s) (min t' t). by case: m. Qed.
 Lemma max_arr s t s' t' m : max (arr m s' t') (arr m s t)  = arr m (if m == input then min s' s else max s' s) (max t' t). by case: m. Qed.
@@ -250,11 +186,11 @@ Lemma incl_arr s t s' t' m :
   incl (arr m s' t') (arr m s t) = (if m == input then incl s s' else incl s' s) && incl t' t.
 Proof.
   rewrite /incl min_arr; case: m => /=; symmetry; (repeat case: eqP); try by [|congruence].
-  - by move=> + E F; rewrite E -F min_comm max_assorb.
-  - by move=> [] <- ??; rewrite max_comm min_assorb.
+  - by move=> + E F; rewrite E -F (minP.(C) _ s) minP.(Ab2).
+  - by move=> [] <- ??; rewrite (minP.(C) _ s') minP.(Ab1).
 Qed.
 
-Lemma min_weakr s t : min (min s t) (weak t) = min s t
+(* Lemma min_weakr s t : min (min s t) (weak t) = min s t
 with max_strongr s t : max (max s t) (strong t) = max s t.
 Proof.
   all: rewrite/min/max in min_weakr max_strongr *.
@@ -262,22 +198,22 @@ Proof.
     try by [apply max_strong|apply: min_weak].
   - case: s => [[|[]]|[] f1 a1]; case: t => [[|[]]|[] f2 a2]//=; f_equal; auto;
     try by [apply max_strong|apply: min_weak].
-Qed.
+Qed. *)
 
-Lemma incl_weakr s t : incl s t -> incl s (weak t).
-Proof. move=> /eqP <-; apply/eqP/min_weakr. Qed.
+(* Lemma incl_weakr s t : incl s t -> incl s (weak t).
+Proof. move=> /eqP <-; apply/eqP/min_weakr. Qed. *)
 
 Lemma incl_weakl t: incl (weak t) t -> weak t = t.
-Proof. by move=> /eqP; rewrite min_comm min_weak. Qed.
+Proof. by move=> /eqP; rewrite minP.(C) min_weak. Qed.
 
 
 Lemma min_abb a b: min (min a b) b = min a b.
-Proof. rewrite -min_assoc min_refl//. Qed.
+Proof. rewrite -minP.(A) minP.(R)//. Qed.
 
 Lemma max_abb a b: max (max a b) b = max a b.
-Proof. rewrite -max_assoc max_refl//. Qed.
+Proof. by rewrite -minP.(A) (minP.(R))//. Qed.
 
-Lemma inclL_max A B C: incl A C -> incl B C -> incl (max A B) C
+(* Lemma inclL_max A B C: incl A C -> incl B C -> incl (max A B) C
 with inclR_min A B C: incl C A -> incl C B -> incl C (min A B).
 Proof.
     case: A => [[|[]]|[] f a]; case: B => [[|[]]|[] f1 a1]; 
@@ -285,62 +221,62 @@ Proof.
     [|move=> /andP[H1 H2] /andP[H3 H4]; apply/andP; split; auto..];
     rewrite/incl/min/=//.
   move=> /eqP<-/eqP<-; apply/eqP.
-  rewrite -!min_assoc.
-  by rewrite (@min_assoc A B) min_refl.
-Qed.
+  rewrite -!minP.(A).
+  by rewrite (@minP.(A) A B) minP.(R).
+Qed. *)
 
-Lemma incl2_max A B C D: incl A C -> incl B D -> incl (max A B) (max C D)
+(* Lemma incl2_max A B C D: incl A C -> incl B D -> incl (max A B) (max C D)
 with incl2_min A B C D: incl A C -> incl B D -> incl (min A B) (min C D).
 Proof.
   move=> H1 H2; apply: inclL_max.
   - move: H1; rewrite /incl => /eqP <-.
-    rewrite -min_assoc min_assorb//.
+    rewrite -minP.(A) minP.(Ab)//.
   - move: H2; rewrite /incl => /eqP <-.
-    rewrite -min_assoc max_comm min_assorb//.
+    rewrite -minP.(A) minP.(C) minP.(Ab)//.
   move=> H1 H2; apply: inclR_min.
   - move: H1; rewrite /incl => /eqP <-.
-    rewrite min_comm min_assoc (@min_comm C) -(@min_assoc A C C) min_refl//.
+    rewrite minP.(C) minP.(A) (@minP.(C) C) -(@minP.(A) A C C) minP.(R)//.
   - move: H2; rewrite /incl => /eqP <-.
-    by rewrite -!min_assoc min_refl.
-Qed.
+    by rewrite -!minP.(A) minP.(R).
+Qed. *)
 
-Lemma inclL_min A B C: incl A C -> incl (min A B) C
+(* Lemma inclL_min A B C: incl A C -> incl (min A B) C
 with inclR_max A B C: incl A C -> incl A (max B C).
 Proof.
     move=>/eqP<-; apply/eqP.
-    rewrite min_comm min_assoc.
-    by rewrite (@min_comm A) min_assoc min_refl.
+    rewrite minP.(C) minP.(A).
+    by rewrite (@minP.(C) A) minP.(A) minP.(R).
   case: A => [[|[]]|[] f a]; case: C => [[|[]]|[] f2 a2]//=;
   rewrite ?max_predR ?pred_is_max ?func_is_min//=;
   case: B => [[|[]]|[] f3 a3]/=;
   rewrite ?max_arr/=?max_predL?max_funcL ?pred_is_max?incl_arr//=; cycle 2.
   - by move=> /andP[]/inclR_max->/inclR_max->.
-  - by rewrite min_comm; move=> /andP[/inclL_min->/inclR_max->]//.
+  - by rewrite minP.(C); move=> /andP[/inclL_min->/inclR_max->]//.
   - rewrite/max/={3}/incl/=/min/=//.
-Qed.
+Qed. *)
 
 Lemma eq_incl x y : (incl x y && incl y x) = (x == y).
 Proof.
   apply/andP/eqP => [[]|-> //]; rewrite?incl_refl//.
-  by move=> /eqP<-/eqP<-; rewrite min_assoc min_refl (@min_comm x) min_assoc min_refl.
+  by move=> /eqP<-/eqP<-; rewrite minP.(A) minP.(R) (@minP.(C) _ x) minP.(A) minP.(R).
 Qed.
 
-Lemma min_strong2 {A B}: strong (min (strong A) (strong B)) = (min (strong A) (strong B))
+(* Lemma min_strong2 {A B}: strong (min (strong A) (strong B)) = (min (strong A) (strong B))
 with max_weak2 {A B}: weak (max (weak A) (weak B)) = (max (weak A) (weak B)).
 Proof.
   all: rewrite/min/max in min_strong2 max_weak2 *.
   - case: A => /=[[|[]]|[]s1 s2]//; case: B => /=[[|[]]|[]s3 s4]//=; rewrite ?strong2//; f_equal; auto.
   - case: A => /=[[|[]]|[]s1 s2]//; case: B => /=[[|[]]|[]s3 s4]//=; rewrite ?strong2//?weak2; f_equal; auto.
-Qed.
+Qed. *)
 
-Lemma min_weak2 {A B}: weak (min (weak A) (weak B)) = (min (weak A) (weak B))
+(* Lemma min_weak2 {A B}: weak (min (weak A) (weak B)) = (min (weak A) (weak B))
 with max_strong2 {A B}: strong (max (strong A) (strong B)) = (max (strong A) (strong B)).
 Proof.
   all: rewrite/min/max in min_weak2 max_strong2 *.
   - case: A => /=[[|[]]|[]s1 s2]//; case: B => /=[[|[]]|[]s3 s4]//=; rewrite ?weak2//?strong2//; f_equal; auto.
   - case: A => /=[[|[]]|[]s1 s2]//; case: B => /=[[|[]]|[]s3 s4]//=; rewrite ?strong2//?weak2; f_equal; auto.
-Qed.
+Qed. *)
 
 Global Hint Resolve incl_refl : core.
-Global Hint Resolve minD_refl : core.
+(* Global Hint Resolve (minP.(R)) : core. *)
 

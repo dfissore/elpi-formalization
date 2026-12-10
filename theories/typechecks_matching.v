@@ -169,15 +169,15 @@ Proof.
       by rewrite dom_setf in_fsetU in_fset1 eqxx.
     have := V _ vv; rewrite ffunE eqxx => {}V.
     have {}V : forall x2 : v  \in domf ew, compat_type tw ew.[x2].
-      by move=> x; have:= V x; rewrite compat_type_weak.
+      by move=> x; have:= V x; rewrite compat_type_WS.
     case B: (v \in domf ew);
     (eexists _, _; first (left; right; split => //; eexists; split => //=; rewrite B//=)).
     - by rewrite in_fnd/=.
     - have <- //: mer_cat e.[v <- weak tw] ew = ew.
       move: (coversE_typechecks T1) B (V B) => [z/=-> W]/[dup].
       rewrite {1}domf_cat in_fsetU (negbTE ve) orbF => vz vze; rewrite getf_catl//.
-      rewrite notin_setC// mer_cat_cat2 mer_cat_setL => C.
-      by rewrite in_fnd min_comm min_weak_compat// setf_in.
+      rewrite notin_setC// mer_cat_cat2 mer_cat_setL => c.
+      by rewrite in_fnd// minP.(C) compat_type_min_max_WS// setf_in.
     - have->//: ew.[v <- weak tw] = mer_cat e.[v <- weak tw] ew.
       move: (coversE_typechecks T1) B => [z/=-> W]; rewrite domf_cat in_fsetU (negbTE ve) orbF.
       move=> vz; rewrite (notin_setC _ ve) mer_cat_cat2 mer_cat_setL.
@@ -189,15 +189,15 @@ Proof.
       by rewrite dom_setf in_fsetU in_fset1 eqxx.
     move=> /mergeable_envP V M; move: (V _ vv); rewrite ffunE eqxx => {}V.
     have {}V : forall x2 : v  \in domf ex, compat_type tx ex.[x2].
-      by move=> x; have:= V x; rewrite compat_type_weak.
+      by move=> x; have:= V x; rewrite compat_type_WS.
     case B: (v \in domf ex); 
     (eexists _, _; first (left; left; split => //; eexists; split => //=; rewrite B//=)).
     - by rewrite in_fnd//=.
     - have <- //: mer_cat e.[v <- weak tx] ex = ex.
       move: (coversE_typechecks T2) B (V B) => [z/=-> W]/[dup].
       rewrite {1}domf_cat in_fsetU (negbTE ve) orbF => vz vze; rewrite getf_catl//.
-      rewrite notin_setC// mer_cat_cat2 mer_cat_setL => C.
-      by rewrite in_fnd min_comm min_weak_compat// setf_in.
+      rewrite notin_setC// mer_cat_cat2 mer_cat_setL => c.
+      by rewrite in_fnd minP.(C) compat_type_min_max_WS// setf_in.
     - have->//: ex.[v <- weak tx] = mer_cat e.[v <- weak tx] ex.
       move: (coversE_typechecks T2) B => [z/=-> W]; rewrite domf_cat in_fsetU (negbTE ve) orbF.
       move=> vz; rewrite (notin_setC _ ve) mer_cat_cat2 mer_cat_setL.
@@ -209,11 +209,11 @@ Proof.
     - move: T1 => /=; case: fndP => //=ve _.
       move: (coversE_typechecks T2) => [x/=? _]; subst.
       rewrite domf_cat in_fsetU (negbTE ve) orbF in ve'.
-      rewrite fnd_cat (negbTE ve) in_fnd/= => C.
+      rewrite fnd_cat (negbTE ve) in_fnd/= => c.
       rewrite notin_setC//= mergeable_env_catLRid ifT; last first.
         rewrite mergeable_env_remL//mergeable_env_remR//mergeable_env_setL in_fnd.
-        by rewrite compat_type_weak.
-      by rewrite mer_cat_cat2 mer_cat_setL in_fnd min_comm min_weak_compat//setf_in.
+        by rewrite compat_type_WS.
+      by rewrite mer_cat_cat2 mer_cat_setL in_fnd minP.(C) compat_type_min_max_WS//setf_in.
     - move: T1 => /=; case: fndP => //ve _.
       move: (coversE_typechecks T2) => [x/=? _]; subst.
       rewrite domf_cat in_fsetU (negbTE ve) orbF in ve'.
@@ -223,10 +223,10 @@ Proof.
     - move: T1 => /=; case: fndP => //=ve _.
       move: (coversE_typechecks T2) => [x/=? _]; subst.
       rewrite domf_cat in_fsetU (negbTE ve) orbF in ve'.
-      rewrite fnd_cat (negbTE ve) in_fnd/= => C.
+      rewrite fnd_cat (negbTE ve) in_fnd/= => c.
       rewrite notin_setC//= mergeable_env_catLRid ifT; last first.
-        by rewrite mergeable_env_remL//mergeable_env_remR//mergeable_env_setL in_fnd//= compat_type_weak.
-      by rewrite mer_cat_cat2 mer_cat_setL in_fnd min_comm min_weak_compat//setf_in.
+        by rewrite mergeable_env_remL//mergeable_env_remR//mergeable_env_setL in_fnd//= compat_type_WS.
+      by rewrite mer_cat_cat2 mer_cat_setL in_fnd minP.(C) compat_type_min_max_WS//setf_in.
     - move: T1 => /=; case: fndP => //ve _.
       move: (coversE_typechecks T2) => [x/=? _]; subst.
       rewrite domf_cat in_fsetU (negbTE ve) orbF in ve'.
@@ -464,7 +464,7 @@ Fixpoint var_sub_tm_eq t1 t2 :=
 Lemma var_sub_tm_eq_refl t: var_sub_tm_eq t t = vars t.
 Proof. by elim: t => //=[v|f -> a ->]//; rewrite eqxx. Qed.
 
-Lemma typechecks_montanari froz prog e0 e1 e3 s1 s2 l:
+(* Lemma typechecks_montanari froz prog e0 e1 e3 s1 s2 l:
   idempotent s1 -> disjoint_L s1 l ->
   montanari true froz s1 l = Some s2 ->
   tc_subst prog e0 s1 = Some e1 ->
@@ -551,7 +551,7 @@ Proof.
       eexists _, _.
         right; eexists; split => //=.
 
-Admitted.
+Admitted. *)
 
 Lemma var_sub_tm_eq_sub t1 t2:
   var_sub_tm_eq t1 t2 `<=` vars t1 `&` vars t2.
@@ -562,7 +562,7 @@ Proof.
   by rewrite !fsubsetI !fsubIset//(fsubsetUr,fsubsetUl)//orbT.
 Qed.
 
-Lemma typechecks_matching prog froz s0 s1 q h ef g e2t e2h ta ta':
+(* Lemma typechecks_matching prog froz s0 s1 q h ef g e2t e2h ta ta':
   idempotent s0 ->
   vars q # vars h ->
   matching true froz h q s0 = Some s1 ->
@@ -600,249 +600,15 @@ Proof.
     rewrite mer_catE; case: fndP => //kx; case: fndP => ky//.
     have:= forallP w [`kx]; rewrite valPE => /eqP->.
     have:= forallP k [`ky]; rewrite valPE => /eqP->.
-    rewrite min_comm min_weak_compat//= compat_type_weak.
+    rewrite minP.(C) compat_type_min_max_WS//= compat_type_WS.
     have k1: key \in domf (y+g) by rewrite domf_cat in_fsetU ky.
     have k2: key \in domf (x+g) by rewrite domf_cat in_fsetU kx.
     move/mergeable_envP: Mg => /(_ key k1 k2).
     by rewrite !getf_catl//compat_type_comm.
   by move=> /H.
-Qed.
+Qed. *)
 
 End typechecks_matching.
-
-Lemma typecheck_query_head prog froz t h s1 ty s0 xt e1t e2t tt e1h e2h th:
-  idempotent s0 ->
-  vars t # vars h -> vars_sigma s0 # vars h -> 
-  vars t # domf e1h -> vars_sigma s0 # domf e1h -> 
-  vars t # domf s0 -> domf xt # domf e1h -> domf e1t # vars h ->
-  domf e1t # domf e1h ->
-  tc_subst prog xt s0 = Some e1t -> 
-  typechecks prog e1t t = Some (e2t, tt) ->
-  typechecks prog e1h h = Some (e2h, th) ->
-  query_head u prog froz t h s0 = Some (ty, s1) ->
-  [/\ (tc_subst prog (e2t + e1h) s1 = Some (e2t + e2h)), (tt = ty) & (th = tt)].
-Proof.
-  elim: t h s1 ty s0 xt e1t e2t tt e1h e2h th =>
-    [p [p'|//|//]|v//|f Hf a Ha h] s1 ty s0 xt e1t e2t tt e1h e2h th/= I.
-  - case:eqP => //<-; case: fndP => //pP _ _ _ _ _ D _ Dx T[??][??][??]; subst.
-    (* by rewrite disjoint_catfC//(tc_substP _ T). *)
-    admit.
-  - case: h => //f' a' {Ha}.
-    rewrite 3!fdisjointUX/=4!fdisjointXU -!andbA.
-    move => /and4P[ff fa af aa] /andP[s0f s0a] /andP[f1h a1h] s01.
-    move=> /andP[fs0 as0] xth /andP[e1f' e1a'] M Ts0.
-    case Tf: typechecks => [[ef [|mf tlf trf]]|]//.
-    case Tf': (typechecks _ _ f') => [[ef' [|mf' tlf' trf']]|]//.
-    case Q: query_head => //=[[[|mx tfx trx] s0']]//=.
-    case IF: (_ a' a) => //=[s0''] ++ [??]; subst.
-    have [{}Hf [???][???]] := Hf _ _ _ _ _ _ _ _ _ _ _ I ff s0f f1h s01 fs0 xth e1f' M Ts0 Tf Tf' Q; subst.
-    have/= I':= idempotent_query_head I Q.
-    have {}IF : matching true (if mx == input then froz else fset0) a' a s0' = Some s1 by case: eqP IF.
-    have /=[w Hw /and4P[H1w _ _ H4w]] := coversE_typechecks Tf.
-    have /=[z Hz /and4P[H1z _ _ H4z]] := coversE_typechecks Tf'.
-    have Mff: domf ef # domf ef'.
-      subst.
-      rewrite !domf_cat fdisjointXU 2!fdisjointUX M.
-      rewrite (fdisjointWl H1w (fdisjointWr H1z ff)).
-      by rewrite (fdisjointWr H1z)//(fdisjointWl H1w).
-    move=> Ta Ta'.
-    have Dx:  domf e2t # domf e1h.
-      have /=[x Hx /and4P[H1x _ _ H4x]] := coversE_typechecksV Ta; subst.
-      by rewrite !domf_cat !fdisjointUX M (fdisjointWl H1x a1h) (fdisjointWl H1w)//.
-    have Dy: domf ef' # domf e2t.
-      rewrite Hz domf_cat fdisjointUX (fdisjoint_sym (domf e1h)) Dx andbT.
-      have /=[x Hx /and4P[H1x _ _ H4x]] := coversE_typechecksV Ta.
-      subst; rewrite !domf_cat !fdisjointXU.
-      rewrite fdisjoint_sym (fdisjointWr H1z (fdisjointWl H1x _))//.
-      rewrite fdisjoint_sym (fdisjointWr H1z (fdisjointWl H1w _))//.
-      by rewrite (fdisjointWl H1z)//fdisjoint_sym.
-    have Dz: domf ef' # vars a.
-      by subst; rewrite domf_cat fdisjointUX fdisjoint_sym (fdisjointWr H1z)// (fdisjoint_sym)//.
-    have Dw: domf ef # vars a'.
-      by subst; rewrite domf_cat fdisjointUX fdisjoint_sym (fdisjointWr H1w)// (fdisjoint_sym)//.
-    have Dk: domf e2t # domf e2h.
-      move: (coversE_typechecksV Ta') (coversE_typechecksV Ta) => /=[x Hx /and4P[H1x _ _ H4x]][k Hk /and4P[H1k _ _ H4k]].
-      rewrite Hx Hk !domf_cat !fdisjointUX !fdisjointXU Mff.
-      by rewrite !(fdisjointWl H1k)//=?(fdisjointWr H1x)//fdisjoint_sym.
-    case Ta: typechecks Ta => [[ea ta]|]//; case Ta': typechecks Ta' => [[ea' ta']|]//=.
-    - do 2 case: ifP => //.
-      move=> C1 C2[??][??]; subst th tt ea ea'; split => //.
-      have := typechecks_matching.typechecks_matching I' aa IF Hf.
-      rewrite compat_type_comm in C2.
-      rewrite (typechecks_disjL Dw Ta')/= (disjoint_catfC Mff) (typechecks_disjL Dz Ta)/=.
-      move=> /(_ _ _ _ _ erefl erefl).
-      rewrite mergeable_env_catLR (compat_type_trans C1 C2) (mergeable_disj Dk).
-      rewrite !mergeable_env_remL ?mergeable_env_remR//=; last first.
-        by rewrite mergeable_disj//fdisjoint_sym.
-        by rewrite (typechecks_mergeable Ta').
-        by rewrite mergeable_envC (typechecks_mergeable Ta).
-      move/(_ isT isT).
-      move: (coversE_typechecks Ta') (coversE_typechecks Ta) => /=[x Hx /and4P[H1x _ _ H4x]][k Hk /and4P[H1k _ _ H4k]].
-      have->: ef + e2h + (ef' + e2t) = e2t + e2h.
-        rewrite Hk !catfA -3!(catfA ef) catxzx Hx -(catfA x) catf2.
-        have H1: domf ef' # domf (k + ef).
-          by rewrite domf_cat fdisjointXU (fdisjointWr H1k)//fdisjoint_sym.
-        have H2: domf (k + ef) # domf x.
-          by rewrite domf_cat fdisjointUX !(fdisjointWr H1x)//(fdisjointWl H1k)//.
-        by rewrite catfA (disjoint_catfC H2) catfA -2!catfA (disjoint_catfC H1) !catfA.      
-      admit.
-    - case: ifP => //Ca + [??]; subst ea ty.
-      case: a' IF fa aa s0a e1a' Ta' Dw => //v IF.
-      rewrite typechecks_V !fdisjointX1; case: fndP => //.
-      move=> vef' vf va vs0 ve1t _ vef [??]; subst tt e2h; split => //.
-      have: v \notin vars f'.
-        have /=[x Hx /and4P[H1x _ H2x _]] := coversE_typechecks Tf'.
-        by apply/contra/vef'/fsubsetP.
-      move=> vf'.
-      have vs0': v \notin vars_sigma s0'.
-        have /=-> := query_head_limits I ff Q.
-        by rewrite 2!in_fsetU (negbTE vs0) (negbTE vf) (negbTE vf').
-      have vds0': v \notin domf s0' by move: vs0'; rewrite in_fsetU => /norP[].
-      move: IF; rewrite matching_Vd//.
-      case: ifP => vfroz.
-        case: a af a1h as0 Dz Ta va => //=v'.
-        rewrite !fdisjoint1X !fdisjointX1 in_fset1/=.
-        case: fndP => //=v'ef v'f' v1h' v's0 v'ef' [??] EQ; subst e2t ta.
-        case: fndP => //=v's0'.
-          case X: s0'.[v's0'] => //[vx]; case: ifP => // H [?]; subst s1.
-          admit.
-        case: ifP => // H[?]; subst s1.
-        admit.
-      move=> [?]; subst s1.
-      admit.
-    - admit.
-    - case: a af a1h as0 Dz Ta aa IF => //v.
-      rewrite !fdisjoint1X fdisjointX1/=; case: fndP => //.
-      move=> vef vf' ve1h vs0 vef' _ va'.
-      case: a' fa s0a e1a' Dw Ta' va' => // v'.
-      rewrite !fdisjointX1/= in_fset1; case: fndP => //v'ef' v'f v's0 v'e1t v'ef _ vv.
-      move=> +[??][??]; subst th tt e2h e2t => IF.
-      have: v' \notin vars f'.
-        have /=[x Hx /and4P[H1x _ H2x _]] := coversE_typechecks Tf'.
-        by apply/contra/v'ef'/fsubsetP.
-      move=> v'f'.
-      have vs0': v' \notin vars_sigma s0'.
-        have /=-> := query_head_limits I ff Q.
-        by rewrite 2!in_fsetU (negbTE v's0) (negbTE v'f) (negbTE v'f').
-      move: IF; rewrite matching_Vd//; last by rewrite in_fset1 eq_sym.
-      case: ifP => v'froz//; last first.
-        move=> [?]; subst; split => //.
-        admit.
-      case d: deref => //[vx].
-      case: ifP => //vxfroz[?]; subst s1.
-      admit.
-Admitted.
-
-(*Lemma typecheck_select rs t p k s n ign e0 e1 e2 e3 ty:
-  fresh (vars_atoms k) <= n -> fresh (vars_sigma s) <= n ->
-  fresh (vars t) <= n -> fresh (domf e0) <= n ->
-  vars t # domf s ->
-  typechecks_rules p rs ->
-  all_min n (v_prog rs) ->
-  tc_subst p e0 s = Some e1 ->
-  typechecks p e1 t = Some (e2, ty) ->
-  typechecks_atoms p e2 k = Some e3 ->
-  exists2 ex : env,
-  typechecks_tree p ign e2
-    match select u p t rs s with
-    | [::] => KO
-    | (s0, r) :: xs => Or None s0 (big_or r xs)
-    end k = Some (ex + e3) & 
-     min_maxS (domf ex) n (maxn n
-      (max_set
-      (vars_selected (select u p t rs s))).+1).
-Proof.
-  move=> kn sn tn en vst ++ ts tt tk.
-  elim: rs ign => [|[h b] rs IH] ign//=.
-    have [w ? _] := coversE_tc_atoms tk; subst.
-    eexists => //.
-      rewrite catfA.
-    by rewrite mergeable_env_catL mergeable_env_remLA/=.
-
-    (* move=> _ _.
-    move: ts tt tk.
-    move=>/coversE_tc_subst[w ->{e1} Hw]/coversE_typechecks[/= z->{e2} Hz]/coversE_tc_atoms[y->{e3}Hy].
-    eexists; rewrite//!catfA restrictf_cat restrictfT sub_cat; last by rewrite domf_restrict fsubsetIl.
-    by exists fmap0; rewrite//cat0f. *)
-  rewrite v_prog_cons !all_minU -andbA => /andP[tr trs]/= /and3P[mh mb mrs].
-  case Q: query_head => [[ty' s']|]/=; last by apply: IH.
-  have {IH}[ex T M] := IH s' trs mrs.
-  rewrite/= tc_tree_big_or tc_tree_big_and/=.
-  move: tr; rewrite/typechecks_rule/=.
-  case th: typechecks => [[eh [[|pr]|]]|]//=.
-  case tb: typechecks_atoms => [ea|]// _.
-  have:= typecheck_query_head _ _ _ _ _ _ _ _ ts tt th Q.
-  rewrite !fdisjointX0 mergeable_envx0 => -[]//.
-    admit.
-    by apply: min_max_SD tn _.
-    by apply: min_max_SD sn _.
-  rewrite catf0 => {}ts M' ??; subst.
-  rewrite ts; rewrite typecheck_atoms_cat.
-  have Db: domf e2 # vars_atoms b.
-    admit.
-  have Dk: domf ea # vars_atoms k.
-    admit.
-  rewrite (typechecks_atoms_disj Db tb)/=T/=.
-  rewrite mer_catC.
-    rewrite (typechecks_atoms_disj _ tk)//= mergeable_env_catL M andbT ifT.
-      eexists => //.
-      by rewrite -catfA (mer_catC M) catfA mergeable_env_catR mergeable_env_remRA//=. *)
-    
-(*     
-
-    have:= (typechecks_atomsP ea tk).
-
-  have d2b: domf e2 # vars_atoms b.
-    have /=[a? /and4P[Ha _ Hb Hc]]:= coversE_tc_subst ts; subst.
-    have /=[x? /and4P[Hd _ He Hf]]:= coversE_typechecks tt; subst.
-    rewrite !domf_cat !fdisjointUX; apply/and3P; split.
-      by apply/fdisjointWl/min_max_SD/mb/tn.
-      by apply/fdisjointWl/min_max_SD/mb/sn.
-    by apply/min_max_SD/mb.
-  rewrite mer_catC// in ts'.
-
-  suffices -> : tc_subst p e3 s' = Some e3.
-    rewrite typecheck_atoms_cat.
-    suffices -> : typechecks_atoms p e3 b = Some e3.
-      rewrite/= -(cat0f e3)//(typechecks_atomsP _ tk) cat0f.
-      have [?<-] := tc_tree_ext T; rewrite /=mergeable_env_catR.
-      by rewrite mergeable_env_remRA//mergeable_env_refl//.
-    admit.
-  admit. *)
-(*  have d2a: domf e2 # domf ea.
-    admit.
-  have dak: domf ea # vars_atoms k.
-    admit.
-  rewrite ts' typecheck_atoms_cat (typechecks_atoms_disj _ tb)//=.
-  rewrite disjoint_catfC// (typechecks_atoms_disj _ tk)//=.
-  have m3z: mergeable_env e3 z.
-    admit.
-  have maz: mergeable_env ea z.
-    admit.
-  have ma3w: mergeable_env (ea + e3) w.
-    rewrite Hz mergeable_env_catLR !mergeable_env_IR//=.
-      by rewrite mergeable_env_remLA.
-    by rewrite mergeable_env_remL.
-  rewrite ma3w/=; eexists => //.
-  rewrite {1}Hz (@mer_catC z e3.[& _]); last first.
-    by rewrite mergeable_env_IR// mergeable_envC.
-  rewrite -catfA (catfA e3) catxxI (mer_catC m3z) catfA.
-  rewrite fsetIsub; last by rewrite !domf_cat fsetUC fsetUA fsubsetUr.
-  eexists => //.
-  rewrite domf_cat min_maxU vars_selected_cons/=.
-  set W := vars_selected _ in Mz *.
-  set Z := maxn _ _ in Mz.
-  set X := maxn _ _.
-  have zx: Z <= X.
-    rewrite /X max_setUU.
-    rewrite-!maxnSS !leq_max !geq_max !leqnn/= andbT.
-    by case : leqP => ///leqW->; rewrite orbT.
-  rewrite (min_max_leqr zx Mz)//=andbT.
-  have /=[x? /and4P[xh _ hx _]] := coversE_typechecks th; subst.
-  have /=[y? /and4P[yb _ byy _]] := coversE_tc_atoms tb; subst.
-  rewrite catf0 in hx, byy *.
-  rewrite domf_cat min_maxU.
-Admitted. *)
 
 Axiom ren_sig : {fmap V -> V} -> env -> env.
 Axiom ren_sig0: forall x, ren_sig x fmap0 = fmap0.
@@ -908,7 +674,6 @@ Proof.
   by rewrite cat0f => ->.
 Qed.
 
-
 Lemma typecheck_rules_fresh s r n:
   fresh (v_prog r) <= n ->
   typechecks_rules s r ->
@@ -956,397 +721,277 @@ Proof.
     by have/andP[]:= forallP H xH.
   have D: vars (deref s t) # domf s .
     by rewrite fdisjoint_sym idempotent_deref_disjoint.
-  
-  (* apply: typecheck_select . *)
-  (* have [x] := typecheck_select s kn sn stn en D TP' Hn H1 H2' H3. *)
-  (* move=> ->. *)
-  (* move=> ->. *)
-
-  (* move=> //.
-  move=> [esel -> [w Hw Mw]]; eexists => //.
-  have dew: domf ex # domf w.
-    apply: min_max_S_disj (leqnn _) (min_maxS0L _) Mw.
-    move: (coversE_tc_subst H1) (coversE_typechecks H2) (coversE_tc_atoms H3).
-    move=> [z->/andP[Hz _]][/=x->/andP[Hx _]][y->/andP[Hy _]].
-    rewrite !domf_cat !freshPU en (leq_trans (fresh_subP _) kn)//.
-    by rewrite (leq_trans (fresh_subP Hx))//(leq_trans (fresh_subP Hz)).
-  rewrite Hw domf_cat fsetI_disj_popL// fsetI_domf_restr; eexists => //. *)
 Admitted.
 
-(* Lemma typechecks_tree_succ p t k s e0 e1: success t ->
-  typechecks_tree p s e0 t k = Some e1 ->
-  exists2 e2, match tc_subst p e0 (next_subst s t) with
-    | Some e => typechecks_atoms p e k
-    | None => None
-    end = Some e2 & e2 = e1.[&domf e2].
+Lemma typechecks_tree_succ p s e0 t k x:
+  success t ->
+  typechecks_tree p s e0 t k = Some x ->
+  exists2 a, typechecks_atoms p e0 (deref_atoms (next_subst s t) k) = Some a
+     & mer_cat a x = x /\ mergeable_env a x.
 Proof.
-  elim_tree t k s e0 e1 => //=.
-  - by move=> _ ->; eexists; rewrite//restrictfT.
-  - rewrite !rew_pa; move=> H.
-    case tA: typechecks_tree => [ea|]//.
-    case tB: typechecks_tree => [eb|]//=.
-    case: ifP => //mee[<-{e1}].
-    have [z->->] := HA _ _ _ _ H tA.
-    eexists; rewrite// mer_catC// restrictf_cat fsetI_domf_restr sub_cat//.
-    apply/fmapP => m; rewrite !fnd_restrict.
-    case: ifP => //mz.
-    case: fndP => //mea; [rewrite in_fnd//|rewrite not_fnd//].
-    rewrite ffunE valPE/=; case: fndP => //meb.
-    case: fndP => //.
-    rewrite/=.
-    rewrite domf_restrict. fsubsetIl.
-  - rewrite rew_pa.
-    case tB: typechecks_tree => [eb|]//=.
-    move=> H [<-{e1}].
-    have [z->->] := HB _ _ _ _ H tB.
-    by eexists; rewrite// fsetI_domf_restr.
-  - rewrite !rew_pa => /andP[sa sb].
-    rewrite sa/=.
-    case tA: typechecks_tree => [ea|]//.
-    case tB: typechecks_tree => [eb|]//=.
-    case: ifP => //mee [<-{e1}].
-    have [z ->->] := HB _ _ _ _ sb tB.
-    eexists; rewrite// restrictf_cat fsetI_domf_restr sub_cat//.
-    by rewrite domf_restrict fsubsetIl.
-Qed. *)
+  elim_tree t s e0 k x; rewrite/= ?rew_pa.
+  - by move=> _ ->; eexists; rewrite// mer_cat2.
+  - move=> sa; case ta: typechecks_tree => [ea|]//; case tb: typechecks_tree => [eb|]//=.
+    case: ifP => // M [<-{x}].
+    have {HA HB}[a' -> [EA aa]] := HA _ _ _ _ sa ta; subst.
+    eexists => //.
+    move: (M); rewrite-{1}EA; rewrite mergeable_envC mergeable_mer_cat//mergeable_envC => /andP[ba _].
+    by rewrite mer_catA EA mergeable_mer_cat// aa.
+  - by apply: HB.
+  - move=> /andP[sa sb]; rewrite sa.
+    case ta: typechecks_tree => [ea|]//; case tb: typechecks_tree => [eb|]//=.
+    case: ifP => //mab[<-{x}].
+    have {HA}[y ta' [Hy ya]] := HA _ _ _ _ sa ta; subst.
+    have {HB}[x -> [Hx xb]] := HB _ _ _ _ sb tb; subst.
+    eexists => //.
+    rewrite -{2}Hx mer_catC -mer_catA (mer_catC eb).
+    rewrite mergeable_mer_cat// xb andbT; split => //.
+    by move: mab; rewrite -Hx; rewrite mergeable_mer_cat//mergeable_envC => /andP[]//.
+Qed.
 
-(* Lemma typechecks_tree_succ' p t k s e0 e1: success t ->
-  typechecks_tree p s e0 t k = Some e1 ->
-  tc_subst p e1 (next_subst s t) = Some e1 /\
-  typechecks_atoms p e1 k = Some e1.
+Lemma next_subst_big_or sm z y: next_subst sm (big_or z y) = sm.
+Proof. by case: y => [|[s0 r0] xs]/=; rewrite ?rew_pa next_substS_big_and. Qed.
+
+Lemma typechecks_tree_succ_prune b p s e0 t t' k x:
+  success t ->
+  sld_tree t ->
+  prune b t = Some t' ->
+  typechecks_tree p s e0 t k = Some x ->
+  exists2 a, typechecks_atoms p e0 (deref_atoms (next_subst s t') k) = Some a
+     & mer_cat a x = x /\ mergeable_env a x.
 Proof.
-  elim_tree t k s e0 e1 => //=.
-  - case T: tc_subst => [e|]//= _ Tk.
-    have:= typechecks_atomsP fmap0 Tk; rewrite cat0f => ->.
-    have [w Hw _] := coversE_tc_atoms Tk; subst.
-    by rewrite (tc_substP _ T).
-  - rewrite !rew_pa; move=> H.
-    case tA: typechecks_tree => [ea|]//.
-    case tB: typechecks_tree => [eb|]//=.
-    case: ifP => //mee[<-{e1}].
-    have [H1 H2] := HA _ _ _ _ H tA.
-    by rewrite mer_catC//(tc_substP _ H1) (typechecks_atomsP _ H2).
-  - by rewrite !rew_pa; apply: HB.
-  - rewrite !rew_pa => /andP[sa sb].
-    rewrite sa/=.
-    case tA: typechecks_tree => [ea|]//.
-    case tB: typechecks_tree => [eb|]//=.
-    case: ifP => //mee [<-{e1}].
-    by have [/tc_substP->/typechecks_atomsP->] := HB _ _ _ _ sb tB.
-Qed. *)
+  elim_tree t b s e0 k x t'; rewrite/= ?rew_pa.
+  - by case: b => // _ _ [<-] ->; eexists; rewrite//mer_cat2.
+  - move=> sa; case ta: typechecks_tree => [ea|]//; case tb: typechecks_tree => [eb|]//=.
+    move=> /andP[va bb].
+    case: ifP => //M + [<-{x}].
+    case pa: prune => //[a'|].
+      move=> [<-{t'}]; rewrite rew_pa.
+      have {HA HB}[x->[M' xa]] := HA _ _ _ _ _ _ sa va pa ta.
+      move: (M); rewrite -{1}M'; rewrite mergeable_envC mergeable_mer_cat//.
+      move=> /andP[bx _].
+      by eexists; rewrite//mer_catA M' mergeable_mer_cat//xa mergeable_envC.
+    move: bb tb => /orP[/eqP->{HB}//|/spec_base_or[z[y<-{B HB}]]]tb.
+    rewrite prune_big_or => -[<-]; rewrite rew_pa.
+    rewrite next_subst_big_or.
+Admitted.
 
-Lemma typechecks_tree_step p k t s n e0 e1:
+
+Lemma typechecks_tree_step p k t s n old new:
   typechecks_prog p ->
   fresh (vars_atoms k) <= n ->
   fresh (vars_sigma s) <= n ->
-  fresh (domf e0) <= n ->
+  fresh (domf old) <= n ->
   fresh (vars_tree t) <= n ->
   sld_tree t ->
   (* disj_tree t -> *)
-  typechecks_tree p s e0 t k = Some e1 ->
-  exists2 ex, typechecks_tree p s e1 (step u p n s t).2 k = Some (ex + e1)
-    & min_maxS (domf ex) n (step u p n s t).1.1.
+  typechecks_tree p s old t k = Some new ->
+  exists2 x, typechecks_tree p s old (step u p n s t).2 k = Some x
+    & min_maxS (domf x `\` domf new) n (step u p n s t).1.1 /\
+      mergeable_env new x.
 Proof.
   move=> TP.
-  elim_tree t s k n e0 e1 => //= kn sn en.
-  - by move=> _ _ _; eexists fmap0; rewrite // cat0f.
-  - case T: tc_subst => //[e] _ _ Tk.
-    have [w Hw _] := coversE_tc_atoms Tk; subst.
-    (* rewrite (tc_substP _ T). *)
-    (* have:= (typechecks_atomsP fmap0 Tk); rewrite cat0f => ->. *)
-    (* by exists fmap0; rewrite//cat0f. *)
-    admit.
-  - move=>/= F _; case ts: tc_subst => //[e0'].
-    case: t F => [|t]/= F.
-      move=> H.
-      have [w Hw _] := coversE_tc_atoms H; subst.
-      admit.
-      (* rewrite (tc_substP _ ts). *)
-      (* have:= (typechecks_atomsP fmap0 H); rewrite cat0f => ->. *)
-      (* by exists fmap0; rewrite//cat0f. *)
+  elim_tree t s k n old new => //= kn sn en.
+  - by move=> _ _[->]; eexists; rewrite//fsetDv.
+  - by move=> _ _ ->; eexists; rewrite//fsetDv.
+  - case: t => [|t]/= F _.
+      by move=> ->; eexists; rewrite//fsetDv.
     case tt: typechecks => [[e0''[[|pr]|]]|]//= tk.
     rewrite !push/=.
-    apply: typechecks_bc ts tt tk => //.
-  - rewrite 2!freshPU -andbA => /and3P[an bn smn].
-     move=> /= /andP[va]/=.
-    case TA: typechecks_tree => [eA|]//; rewrite !push/=.
-    have {HA HB}[x ta' mm] := HA _ _ n _ _ kn sn en an va TA; rewrite//.
-    have ee := typechecks_tree_min_max kn sn en an TA.
-    move=>/orP[/eqP->|]/=.
-      case: ifP => //=M[<-{e1}]/=.
-      (* have -> : eA + e0 = eA.
-        by have [w<-] := tc_tree_ext TA; rewrite -catfA catf2.
-      rewrite if_same/= ta'/= mergeable_env_catL mergeable_env_remLA//mergeable_env_refl/=.
-      rewrite -catfA catf2; eexists => //.
-    move=> bB.
-    case TB: typechecks_tree => [eB|]//=.
-    have ff := typechecks_tree_min_max kn smn en bn TB.
-    case: ifP => // ME [<-{e1}].
-    rewrite (fun_if (fun x => typechecks_tree _ _ _ x _))/=.
-    exists x => //.
-    rewrite (tc_treeP _ TB) if_same (mer_catC ME).
+    case X: bc => [n' [|[s0 r0] rs]]//=.
+      eexists => //.
+      have /=[x ? _] := coversE_typechecks tt; subst.
+      have /=[y ? _] := coversE_tc_atoms tk; subst.
+      by rewrite catfA domf_cat fsetDUr fsetDv fsetI0 mergeable_env_catL mergeable_env_remLA//=.
     admit.
-  - by rewrite !push/= freshPU => /andP[bn smn]; apply: HB.
-  - rewrite 2!freshPU -andbA => /and3P[an bn b0n].
-    have k0n: fresh (vars_atoms (B0 ++ k)) <= n .
-      by rewrite vars_atoms_cat freshPU b0n.
-    move=>/= /andP[va].
-    case: ifP => sa; last first.
-      move=> /eqP->{B HB bn} ta; rewrite !push/=.
-      have ee:= typechecks_tree_min_max k0n sn en an ta.
-      have {HA}[x ta' meax] := HA _ _ n _ _ k0n sn en an va ta; rewrite ta'/=.
-      rewrite tc_tree_big_and/=.
-      case: ifP => sa'; last first.
-        by eexists => //; rewrite meax.
-      have [w->->]/= := typechecks_tree_succ sa' ta'.
-      rewrite mergeable_env_IR//=.
-      exists x => //.
-      f_equal; apply/fmapP => key.
-      rewrite fnd_cat fnd_restrict domf_restrict in_fsetI.
-      by case kw: (key \in domf w); rewrite//if_same.
-    rewrite !push/= ifT/=; last first.
-      by case: ifP; rewrite//=success_cut.
-    move=> vb.
-    case TA: typechecks_tree => [eA|]//.
-    case TB: typechecks_tree => [eB|]//=.
-    have ee:= typechecks_tree_min_max k0n sn en an TA.
-    have ff:= typechecks_tree_min_max kn (vars_sigma_next_subst an sn) en bn TB.
-    case: ifP => //mab[<-{e1}].
-    rewrite (fun_if (fun k => typechecks_tree _ _ _ k _)).
-    have {HA HB}[x tb' meax] := HB _ _ n _ _ kn (vars_sigma_next_subst an sn) en bn vb TB.
-    exists x => //.
-    case: ifP => icb; last first.
-      rewrite {1}(mer_catC mab) (tc_treeP _ TA).
+    (* apply: typechecks_bc ts tt tk => //. *)
+  - rewrite 2!freshPU -andbA => /and3P[an bn smn].
+    move=> /= /andP[va]/=.
+    case TA: typechecks_tree => [eA|]//; rewrite !push/=.
+    have {HA HB}[x ta' [M' mm]] := HA _ _ n _ _ kn sn en an va TA; rewrite//.
+    have ee := typechecks_tree_min_max kn sn en an TA.
+    move=> bb.
+    case tb: typechecks_tree => [eb|]//=.
+    case: ifP => //=M[<-{new}]; rewrite domf_cat/=.
+    rewrite ta' (fun_if (fun x => typechecks_tree _ _ _ x _))/=tb.
+    rewrite -fun_if/=.
+    rewrite (fun_if (fun b => mergeable_env x b)) mergeable_envC (tc_tree_mergeable ta').
+    have Mxb: mergeable_env x eb.
+      have [z? [wz dz]] := tc_tree_ext ta'; subst.
+      rewrite mergeable_env_catL (tc_tree_mergeable tb) mergeable_env_remL//=.
       admit.
-    have [ak Hca [az H]] := tc_tree_cutl va TA; subst.
-    rewrite ges_subst_cutl//=.
-    rewrite {1}(mer_catC mab) catfA (tc_treeP _ Hca).
-    admit. *)
+    rewrite  Mxb if_same; eexists; rewrite//domf_cat/=.
+    have m0x:= tc_tree_mergeable ta'.
+    rewrite mergeable_mer_cat//; last by (case: ifP; rewrite//mergeable_envC).
+    rewrite !(mergeable_envC (mer_cat _ _)) !mergeable_mer_cat//; [|by case: ifP => //..].
+    rewrite mergeable_envC mm; split.
+      apply/min_max_sub/M'; rewrite fun_if.
+      move: (tc_tree_ext tb) => [z<- _].
+      apply/fsubsetP => key; rewrite domf_cat !in_fsetD !in_fsetU.
+      rewrite (fun_if (fun x => key \in x)) in_fsetU.
+      move=> /andP[/norP[/negbTE->/norP[/negbTE->/negbTE->]]].
+      by rewrite if_same !orbF.
+    rewrite !(fun_if (fun x => mergeable_env x _))/= Mxb (tc_tree_mergeable TA).
+    by rewrite mergeable_envC M (tc_tree_mergeable tb) mergeable_env_refl !if_same.
+  - by rewrite !push/= freshPU => /andP[H1 H2]; apply: HB.
+  - rewrite !freshPU -andbA !push/= => /and3P[an bn b0n] /andP[va].
+    have bkn: fresh (vars_atoms (B0 ++ k)) <= n .
+      by rewrite vars_atoms_cat freshPU b0n.
+    case: ifP => [sa vb|nsa /eqP->{B HB bn}]/=; last first.
+      move=> ta; have {HA}[x ta' [mm newx]]:= HA _ _ _ _ _ bkn sn en an va ta.
+      rewrite ta' tc_tree_big_and; case: ifP => sa'; last by eexists.
+      have [a ->[M ax]] := typechecks_tree_succ sa' ta'; subst.
+      by rewrite/= mer_catC M mergeable_envC ax; eexists => //.
+    case ta: typechecks_tree => [ea|]//.
+    case tb: typechecks_tree => [eb|]//=.
+    have {HA}[x]:= HA _ _ _ _ _ bkn sn en an va ta.
+    rewrite success_step//= ta.
+    move => [<-{x}] _.
+    have {HB}[y tb' [mmb yb]]:= HB _ _ _ _ _ kn (vars_sigma_next_subst an sn) en bn vb tb.
+    case: ifP => //[ab][<-{new}]; rewrite (fun_if (fun x => success x)) success_cut// if_same sa.
+    rewrite (fun_if (fun x => typechecks_tree p s old x _)) ta.
+    rewrite (fun_if (fun x => typechecks_tree p (next_subst s x) _ _ _)) ges_subst_cutl// tb'.
+    have [eac tac [z ? wz]] := tc_tree_cutl va ta; subst.
+    rewrite tac -!(fun_if Some) [merge_env _ _]/=.
+    rewrite (fun_if (fun x => mergeable_env x _ )) !(fun_if (mergeable_env _)) !if_same.
+    suffices: mergeable_env (z + eac) y.
+      rewrite mergeable_env_catL.
+      move=> /andP[ay zy].
+      rewrite ay zy if_same.
+      eexists; rewrite//; split.
+        apply/min_max_sub/mmb; rewrite !domf_cat/=.
+        apply/fsubsetP => key.
+        rewrite !FinmapInE.inE (fun_if (fun x => key \in domf x)) domf_cat in_fsetU.
+        move=> /andP[/norP[/norP[+ /negbTE kc /negbTE kb]]].
+        rewrite kb kc orbF/=; case: ifP => // Cb.
+        by move=> /negbTE->.
+      rewrite mergeable_mer_cat//; last first.
+        by case: ifP => // _; rewrite mergeable_env_catL ay.
+      rewrite !(mergeable_envC (mer_cat _ _)) !mergeable_mer_cat//.
+      rewrite !(fun_if (fun x => mergeable_env x _)) mergeable_env_refl.
+      rewrite mergeable_env_catR mergeable_env_remRA// mergeable_env_refl if_same.
+      move: ab; rewrite mergeable_env_catL => /andP[zeb cb].
+      by rewrite cb zeb if_same mergeable_env_catR !(mergeable_envC y) ay zy.
+    
+    (* move: (z+eac) ta ab. *)
+
+    admit.
 Admitted.
 
-(* Lemma typechecks_tree_prune sP e0 e1 t t' b s cont:
+Lemma typechecks_tree_prune p old new t t' b s cont:
   sld_tree t ->
-  typechecks_tree sP s e0 t cont = Some e1 ->
   prune b t = Some t' ->
-  exists2 e2, typechecks_tree sP s e0 t' cont = Some e2 &
-    e2 = e1.[& domf e2].
+  typechecks_tree p s old t cont = Some new ->
+  exists2 x, typechecks_tree p s old t' cont = Some x
+    & mer_cat x new = new /\ mergeable_env new x.
 Proof.
-  elim_tree t e0 e1 t' b s cont => /=.
-  - by case: b => //; move=> _ + [<-]/= => ->; eexists; rewrite//restrictfT.
-  - by move=> _ + [<-]/= => ->; eexists; rewrite //restrictfT.
-  - move=> /andP[vA vB].
-    case TA: typechecks_tree => [tA|]//=.
-    case TB: typechecks_tree => [tB|]//=.
-    case: ifP => vm// [?]; subst.
-    case pA: prune => [A'|].
-      move=> [<-{t'}]/=.
-      have [k->->] := HA _ _ _ _ _ _ vA TA pA.
-      rewrite TB/= mergeable_env_IL//=.
-      by eexists; rewrite// catf_restrictl fsetI_domf_restr.
-    case pB: prune => //[B'][<-{t'}]/=.
-    have {}vB : sld_tree B by move/orP: vB => [/eqP->|/spec_base_or[?[?<-]]]//; apply: valid_tree_big_or.
-    have [k TB' Hk]/= := HB _ _ _ _ _ _ vB TB pB.
-    have [w Hw]/= := tc_tree_ext TA; subst.
-    rewrite TB'/= Hk; eexists => //.
-    by rewrite restrictf_cat fsetI_domf_restr sub_cat// domf_restrict fsubsetIl.
-  - case pB: prune => //=[B'] vB TB [<-{t'}]/=.
-    have [k ->->]/= := HB _ _ _ _ _ _ vB TB pB.
-    by eexists;rewrite//fsetI_domf_restr.
-  move=> /andP[vA].
-  case: ifP => //sA; last first.
-    move=> /eqP->{B HB}/=.
-    case: ifP => //fA TA.
-      case PA: prune => [A'|]//=[<-{t'}]/=.
-      have [z /[dup]Ha-> Hz] := HA _ _ _ _ _ _ vA TA PA.
-      case: ifP => //sA'; last by eexists.
-      rewrite tc_tree_big_and /=.
-      have [w->->]/= := typechecks_tree_succ sA' Ha.
-      rewrite mergeable_env_IR//.
-      rewrite Hz catxxI; eexists => //.
-      by rewrite fsetI_domf_restr.
-    move=> [<-]/=; rewrite sA/=.
-    by apply: HA vA TA (failedF_prune _).
-  move=> vB.
-  case TA: typechecks_tree => //=[eA].
-  case TB: typechecks_tree => [eB|]//=.
-  case: ifP => //= VM [?]; subst.
-  case PB: prune => //[B'|].
-    move=> [<-]/=; rewrite sA TA/=.
-    have [eB' ->->]/= := HB _ _ _ _ _ _ vB TB PB.
-    rewrite !(@mer_catC eA)// mergeable_env_IR//.
-    eexists; rewrite // restrictf_cat domf_cat (fsetIsub (fsubsetUr _ _)).
-    apply/fmapP => key; rewrite !fnd_cat; case: fndP => // ke0'.
-    rewrite 2!fnd_restrict in_fsetU (negbTE ke0') orbF domf_restrict in_fsetI.
-    by case: ifP => //=; case: fndP.
-  case PA: prune => [A'|]//=[<-]/=.
-  have /= [z {}HA Hz] := HA _ _ _ _ _ _ vA TA PA.
-  rewrite HA/=; case: ifP => sA'; last first.
-    eexists; rewrite// Hz mer_catC// restrictf_cat fsetI_domf_restr.
-    by apply/fmapP => k; rewrite fnd_cat (fnd_restrict eB); case: fndP => //.
-  rewrite tc_tree_big_and.
-  have [w->->]/= := typechecks_tree_succ sA' HA.
-  rewrite mergeable_env_IR//.
-  rewrite Hz catxxI; eexists => //.
-  rewrite mer_catC// restrictf_cat fsetI_domf_restr sub_cat//.
-  by rewrite domf_restrict fsubsetIl.
-Qed. *)
-
-(* Lemma typechecks_tree_prune' sP e0 e1 t t' b s cont:
-  sld_tree t ->
-  typechecks_tree sP s e0 t cont = Some e1 ->
-  prune b t = Some t' ->
-  typechecks_tree sP s e1 t' cont = Some e1.
-Proof.
-  elim_tree t e0 e1 t' b s cont => /=.
-  - case T: tc_subst => [e|]//= _ Tk.
-    case: b => //-[<-]/=.
-    have:= typechecks_atomsP fmap0 Tk; rewrite cat0f.
-    have [w Hw _] := coversE_tc_atoms Tk; subst.
-    by rewrite (tc_substP _ T).
-  - case T: tc_subst => [e|]//= _.
-    case Tt: typechecks_atom => [e'|]//=Tk[<-]/=.
-    have:= typechecks_atomsP fmap0 Tk; rewrite cat0f.
-    have [w Hw _] := coversE_tc_atom Tt; subst.
-    have [z Hz _] := coversE_tc_atoms Tk; subst.
-    rewrite {3}catfA (tc_substP _ T) -catfA.
-    by rewrite (typechecks_atomP _ Tt).
+  elim_tree t old new t' b s cont => /=.
+  - by case: b => //= _ [<-]/=->; eexists; rewrite//mer_cat2.
+  - by move=> _ [<-]/=; case Tt: typechecks_atom => [e'|]//=->; eexists; rewrite//mer_cat2.
   - move=> /andP[va bb].
     case tA: typechecks_tree => [ea|]//.
     case tB: typechecks_tree => [eb|]//=.
-    case: ifP => //mee[<-{e1}].
+    case: ifP => //mee+[<-{new}].
     case pA: prune => [A'|].
-      move=> [<-{t'}]/=.
-      have {}HA := HA _ _ _ _ _ _ va tA pA.
-      rewrite {1}mer_catC// (tc_treeP _ HA) (tc_treeP _ tB)/=.
-      by rewrite -mer_catC//mergeable_env_refl catf2.
+      move=> [<-{t'}]/=; rewrite tB.
+      have [x->[H1 ax]] := HA _ _ _ _ _ _ va pA tA.
+      move: mee; rewrite -{1}H1/=.
+      rewrite mergeable_envC mer_catC mergeable_mer_cat// => /andP[ba bx].
+      rewrite mergeable_envC bx; eexists => //.
+      rewrite -mer_catA (mer_catC eb) -mer_catA mer_cat2 mer_catA H1.
+      split => //.
+      rewrite mergeable_mer_cat//; last by rewrite mergeable_envC.
+      rewrite !(mer_catC _ eb) !(mergeable_envC (mer_cat _ _)) !mergeable_mer_cat//.
+      by rewrite !(mergeable_envC x) bx ax mergeable_env_refl.
     case pB: prune => //[B'][<-{t'}]/=.
     have {}vB : sld_tree B by move/orP: bb => [/eqP->|/spec_base_or[?[?<-]]]//; apply: valid_tree_big_or.
-    have {}HB/= := HB _ _ _ _ _ _ vB tB pB.
-    by rewrite (tc_treeP _ HB).
-  - by case pB: prune => //=[e]vb tb [<-]/=; apply: HB tb pB.
+    have {HB HA}[x->[M bx]] := HB _ _ _ _ _ _ vB pB tB.
+    eexists; rewrite// mer_catC -mer_catA (mer_catC _ x) M.
+    move: mee; rewrite -{1}M mergeable_mer_cat; last by rewrite mergeable_envC.
+    move=> /andP[ax ab].
+    by rewrite mergeable_envC mergeable_mer_cat//!(mergeable_envC x) ax.
+  - by case pB: prune => //=[b']vb[<-]; apply: HB pB.
   - move=> /andP[vA].
     case: ifP => //sA; last first.
       move=> /eqP->{B HB}/=.
-      case: ifP => //fA TA.
-        case PA: prune => [A'|]//=[<-{t'}]/=.
-        have {}HA := HA _ _ _ _ _ _ vA TA PA.
-        case: ifP => //sA'.
-        rewrite tc_tree_big_and /=HA.
-        have [->->]/= := typechecks_tree_succ' sA' HA.
-        by rewrite mergeable_env_refl catf2.
+      case: ifP => //fa+ta.
+        case pa: prune => [A'|]//= [<-{t'}]/=.
+        have {HA}[x ta' [M nx]] := HA _ _ _ _ _ _ vA pa ta.
+        rewrite ta' tc_tree_big_and.
+        case: ifP => sa; last by eexists.
+        have [a' -> [M' ax]]/= := typechecks_tree_succ sa ta'.
+        by rewrite mergeable_envC ax; eexists; rewrite// (mer_catC x) M' nx.
       move=> [<-]/=; rewrite sA/=.
-      by apply: HA vA TA (failedF_prune _).
+      by apply: HA vA (failedF_prune _) ta.
     move=> vB.
-    case TA: typechecks_tree => //=[eA].
-    case TB: typechecks_tree => [eB|]//=.
-    case: ifP => //= VM [?]; subst.
-    case PB: prune => //[B'|].
-      move=> [<-]/=; rewrite sA {1}mer_catC//(tc_treeP _ TA).
-      have {}HB := HB _ _ _ _ _ _ vB TB PB.
-      by rewrite (tc_treeP _ HB) /= -mer_catC// mergeable_env_refl catf2.
-    case PA: prune => [A'|]//=[<-]/=.
-    have /={}HA := HA _ _ _ _ _ _ vA TA PA.
-    rewrite {1}mer_catC//(tc_treeP _ HA).
-    case: ifP => sA'; last first.
-      by rewrite mer_catC//(tc_treeP _ HA).
+    case ta: typechecks_tree => //=[eA].
+    case tb: typechecks_tree => [eB|]//=.
+    case: ifP => //= ab + [?]; subst.
+    case pb: prune => //[B'|].
+      move=> [<-]/=; rewrite sA {1}mer_catC// ta.
+      have [x ->[M bx]] := HB _ _ _ _ _ _ vB pb tb.
+      move: ab; rewrite-{1}M mergeable_mer_cat; last by rewrite mergeable_envC.
+      move=> /andP[ax ab].
+      rewrite/=ax; eexists; rewrite//-mer_catA (mer_catA x) M (mer_catC eB) mer_catA mer_cat2.
+      rewrite !mergeable_mer_cat// !(mergeable_envC (mer_cat _ _)) !mergeable_mer_cat//.
+      by rewrite mergeable_env_refl !(mergeable_envC x) ab ax/=.
+    case pa: prune => [A'|]//=[<-]/=.
+    have /={HA}[x->[M ax]] := HA _ _ _ _ _ _ vA pa ta.
     rewrite tc_tree_big_and.
-    have [H1 H2]/= := typechecks_tree_succ' sA' HA.
-    rewrite (mer_catC VM)// (tc_substP _ H1) (typechecks_atomsP _ H2).
-    by rewrite/= mergeable_env_refl catf2.
-Qed. *)
+    move: ab; rewrite -{1}M mergeable_envC mergeable_mer_cat; last by rewrite mergeable_envC.
+    move=> /andP[bx ba].
+    case: ifP => sA'; last first.
+      eexists; rewrite// mer_catA M mergeable_envC mergeable_mer_cat//; last by rewrite mergeable_envC.
+      by rewrite !(mergeable_envC x) ax.
+    have [y Z[M' ya]] := typechecks_tree_succ_prune sA vA pa ta.
+    rewrite Z/=.
+Admitted.
 
 
 
-Lemma tc_run p n s tree res k e0 e1 b n':
+Lemma tc_run p n s tree res k old new b n':
   fresh (vars_tree tree) <= n -> fresh (vars_sigma s) <= n ->
-  fresh (vars_atoms k) <= n -> fresh (domf e0) <= n ->
+  fresh (vars_atoms k) <= n -> fresh (domf old) <= n ->
   sld_tree tree ->
   typechecks_prog p ->
-  typechecks_tree p s e0 tree k = Some e1 ->
+  typechecks_tree p s old tree k = Some new ->
   runT u p n s tree res b n' ->
   match res with
   | Zero => True
-  | One s => exists2 x, tc_subst p e1 s = Some (x+e1) & min_maxS (domf x) n n'
+  | One s => True
   | Many s' t => exists2 x, 
-    typechecks_tree p s e1 t k = Some (x+e1) & min_maxS (domf x) n n'
+    typechecks_tree p s old t k = Some x &
+      min_maxS (domf x `\` domf new) n n' /\
+        mergeable_env new x
   end.
 Proof.
   move=> +++++++ H.
-  elim_run H k e0 e1 => av s1v kv ev va tp ta.
-  (* - have [-> _] := typechecks_tree_succ' sA ta. *)
-    (* by exists fmap0; rewrite//cat0f. *)
-    admit.
-  - admit.
-     (* have -> := typechecks_tree_prune' va ta NS. *)
-    (* by exists fmap0; rewrite// cat0f. *)
+  elim_run H k old new => av s1v kv ev va tp ta.
+  - have [z->[m M]] := typechecks_tree_prune va NS ta.
+    by eexists; rewrite// M -m domf_cat/= fsetDUr fsetDv fset0I.
   - have [Bv1 s1v1] := vars_tree_step_sub_flow av s1v eA.
     have [] := typechecks_tree_step tp kv _ _ _ _ ta; rewrite//eA/=.
-    move=> x Ts M.
-    have vv: v0 <= v1 by have:= vars_tree_step_sub u p A v0 s1; rewrite eA.
-    have S: fresh (domf e1) <= v1.
-      admit.
-    have {IH} := IH _ _ _ Bv1 (leq_trans s1v vv) (leq_trans kv vv) S (sld_tree_step va eA) tp Ts.
-    case: r rB => //[s|z B'] _ [ex T1 M1].
-      rename s into xxxxx.
-      (* dentro xxxxx c'è per esempio una variable K = Z, 
-         in cui K e Z sono in B\A e x[K] = bool
-      *)
-      admit.
-    
-    move=> //.
-
-    
-
-    rewrite eA/= in Ts.
-    apply: IH.
+    move=> x Ts [mm M].
+    have v01: v0 <= v1 by have:= vars_tree_step_sub u p A v0 s1; rewrite eA.
+    have S:= leq_trans ev v01.
+    have {IH} := IH _ _ _ Bv1 (leq_trans s1v v01) (leq_trans kv v01) S (sld_tree_step va eA) tp Ts.
+    have v12:= run_sub rB.
+    case: r rB => [|s|z B']// rB [ex T1 [mm' M']].
+    rewrite T1; eexists => //=; split => //.
+      have {}mm := min_max_leqr v12 mm.
+      have {}mm' := min_max_leql v01 mm'.
+      have: domf ex `\` domf new `<=` (domf ex `\` domf x) `|` (domf x `\` domf new).
+        rewrite fsubDset; apply/fsubsetP => key kez.
+        rewrite !in_fsetU !in_fsetD kez andbT.
+        by do 2 case: (_ \in _) => //=.
+      by move=> H; apply: (min_max_sub H); rewrite min_maxU mm'//.
     admit.
-    (* have [ex ta' [x Hx Mx]] := typechecks_tree_step tp kv s1v ev av va ta; subst.
-    rewrite eA/= in Mx, ta'.
-    have {}IH := IH _ _ _ Bv1 s1v1 (leq_trans kv vv) (leq_trans ev vv) (sld_tree_step va eA) tp ta'.
-    have M1 := typechecks_tree_min_max kv s1v ev av ta.
-    case: r rB IH => //[s'|s' B'] rB [ey {}IH [y Hy My]]; rewrite IH; eexists => //.
-      rewrite Hy Hx !domf_cat domf_restrict domf_cat.
-      have M1':= min_max_leql vv My.
-      set X := _ `&` _.
-      replace (e1.[&domf y `|` X]) with e1.[&X]; last first.
-        apply/fmapP => key; rewrite 2!fnd_restrict in_fsetU orbC.
-        case: ifP => //=kx; case: ifP => //=ky.
-        by rewrite not_fnd// (fdisjointP_sym (min_max_S_disj (leqnn _) M1 M1') _ ky).
-      rewrite{}/X !fsetIUr.
-      set X := _ `&` (domf e1.[& _]).
-      replace (e1.[& _ `|` _]) with (e1.[&X]); last first.
-        apply/fmapP => key; rewrite 2!fnd_restrict in_fsetU orbC.
-        case: ifP => //=kX; case: ifP => //=; rewrite in_fsetI => /andP[_ kx].
-        by rewrite not_fnd// (fdisjointP_sym (min_max_S_disj (leqnn _) M1 Mx) _ kx).
-      rewrite{}/X restrictf_cat restrictf_comp fsetIC domf_restrict.
-      rewrite -(domf_restrict e1) -(domf_restrict (e1.[&_])).
-      rewrite restrictf_comp fsetI_domf_restr fsetIC catfA.
-      eexists => //.
-      rewrite domf_cat min_maxU M1' domf_restrict/=.
-      by rewrite (min_max_sub (fsubsetIr _ _))// (min_max_leqr _ Mx)// (run_sub rB).
-    rewrite Hy Hx !domf_cat domf_restrict domf_cat.
-    have M1':= min_max_leql vv My.
-    set X := _ `&` _.
-    replace (e1.[&domf y `|` X]) with e1.[&X]; last first.
-      apply/fmapP => key; rewrite 2!fnd_restrict in_fsetU orbC.
-      case: ifP => //=kx; case: ifP => //=ky.
-      by rewrite not_fnd// (fdisjointP_sym (min_max_S_disj (leqnn _) M1 M1') _ ky).
-    rewrite{}/X !fsetIUr.
-    set X := _ `&` (domf e1.[& _]).
-    replace (e1.[& _ `|` _]) with (e1.[&X]); last first.
-      apply/fmapP => key; rewrite 2!fnd_restrict in_fsetU orbC.
-      case: ifP => //=kX; case: ifP => //=; rewrite in_fsetI => /andP[_ kx].
-      by rewrite not_fnd// (fdisjointP_sym (min_max_S_disj (leqnn _) M1 Mx) _ kx).
-    rewrite{}/X restrictf_cat restrictf_comp fsetIC domf_restrict.
-    rewrite -(domf_restrict e1) -(domf_restrict (e1.[&_])).
-    rewrite restrictf_comp fsetI_domf_restr fsetIC catfA.
-    eexists => //.
-    rewrite domf_cat min_maxU M1' domf_restrict/=.
-    by rewrite (min_max_sub (fsubsetIr _ _))// (min_max_leqr _ Mx)// (run_sub rB). *)
-  - have tb := typechecks_tree_prune' va ta nA .
-    have S: fresh (domf e1) <= v0.
-      admit.
-    apply: IH tb => //.
-      by apply: (vars_tree_prune_sub_flow av nA).
-    apply: sld_tree_prune va nA.
+  - have [z tb [m M]] := typechecks_tree_prune va nA ta.
+    have {IH} := IH _ _ _ (vars_tree_prune_sub_flow av nA) s1v kv ev (sld_tree_prune va nA) tp tb.
+    case: r rB => //s t rB[x tb'[m' M']]; rewrite tb'.
+    eexists; rewrite//; split.
+      apply/min_max_sub/m'; rewrite -m domf_cat/=fsubDset.
+      apply/fsubsetP => key; rewrite !in_fsetU in_fsetD.
+      by move=> ->; case: (_ \in domf z); rewrite//orbT.
+    
 Qed.
